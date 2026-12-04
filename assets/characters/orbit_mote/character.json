@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "id": "orbit_mote",
+  "name": "Orbit Mote",
+  "author": "DesktopPet demo",
+  "description": "기본 상태를 확인하기 위한 기하학 캐릭터",
+  "version": "1.0.0",
+  "preview": "preview.png",
+  "default_size": 168,
+  "default_animation": "idle",
+  "animations": {
+    "idle": {
+      "playback": "loop",
+      "transition_ms": 110,
+      "frames": [
+        {"src": "idle_00.png", "duration_ms": 240},
+        {"src": "idle_01.png", "duration_ms": 240},
+        {"src": "idle_02.png", "duration_ms": 240},
+        {"src": "idle_03.png", "duration_ms": 240}
+      ]
+    },
+    "hover": {
+      "playback": "loop",
+      "transition_ms": 90,
+      "frames": [
+        {"src": "hover_00.png", "duration_ms": 90},
+        {"src": "hover_01.png", "duration_ms": 90},
+        {"src": "hover_02.png", "duration_ms": 90},
+        {"src": "hover_03.png", "duration_ms": 90}
+      ]
+    },
+    "drag": {
+      "playback": "loop",
+      "transition_ms": 50,
+      "frames": [
+        {"src": "drag_00.png", "duration_ms": 100},
+        {"src": "drag_01.png", "duration_ms": 100},
+        {"src": "drag_02.png", "duration_ms": 100}
+      ]
+    },
+    "click": {
+      "playback": "once",
+      "transition_ms": 70,
+      "frames": [
+        {"src": "click_00.png", "duration_ms": 90},
+        {"src": "click_01.png", "duration_ms": 90},
+        {"src": "click_02.png", "duration_ms": 110},
+        {"src": "click_03.png", "duration_ms": 140}
+      ]
+    },
+    "sleep": {
+      "playback": "ping_pong",
+      "transition_ms": 180,
+      "frames": [
+        {"src": "sleep_00.png", "duration_ms": 620},
+        {"src": "sleep_01.png", "duration_ms": 620},
+        {"src": "sleep_02.png", "duration_ms": 620}
+      ]
+    }
+  },
+  "triggers": {
+    "mouse_enter": {"animation": "hover", "priority": 20},
+    "mouse_leave": {"animation": "idle", "priority": 5},
+    "drag": {"animation": "drag", "priority": 70},
+    "click": {"animation": "click", "priority": 80},
+    "sleep": {"animation": "sleep", "priority": 90, "when": {"is_sleeping": false}},
+    "wake": {"animation": "idle", "priority": 70}
+  }
+}

@@ -1,0 +1,11 @@
+[project]
+name = "desktoppet-prototype"
+version = "0.1.0"
+description = "Independent, offline-first Windows desktop pet prototype"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "PySide6-Essentials==6.12.1",
+]
+
+[tool.uv]
+package = false

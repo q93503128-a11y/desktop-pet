@@ -1,0 +1,106 @@
+# DesktopPet
+
+Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입니다. 프로그램 코드와 캐릭터 데이터가 분리되어 있으며, 실행 중 인터넷이나 외부 API를 사용하지 않습니다. 데모 캐릭터의 기하학 PNG는 프로젝트의 생성 스크립트로 만들었습니다.
+
+## 요구 사항
+
+- Windows 11
+- Python 3.11–3.13
+- 최초 의존성 설치 시 인터넷 또는 로컬 패키지 캐시
+
+설치 후 펫 실행에는 네트워크 연결이 필요하지 않습니다. Python과 PySide6 Essentials/Qt Widgets를 사용하며, 게임 엔진이나 유료 서비스는 사용하지 않습니다. EXE 배포 전에는 PySide6/Qt의 선택 라이선스와 배포 의무를 별도로 검토해야 합니다.
+
+## 설치와 실행
+
+프로젝트 폴더에서 최초 한 번 설치합니다.
+
+```powershell
+.\setup.ps1
+```
+
+설치가 끝나면 `run.bat`을 더블클릭합니다. 같은 실행 명령을 다시 호출하면 새 프로세스 대신 실행 중인 인스턴스에 표시 요청을 보냅니다.
+
+## 표시, 숨기기, 종료
+
+- 펫 표시/숨기기: `Ctrl+Alt+P`, 컨트롤러의 펫 아이콘, 또는 시스템 트레이 메뉴
+- Chrome 등 다른 창 위에 고정: 컨트롤러를 펼친 뒤 항상 위 버튼을 켭니다. 이 설정을 끄면 일반 창에 가려질 수 있습니다.
+- 컨트롤러 표시/숨기기: 컨트롤러의 숨기기 버튼 또는 시스템 트레이 메뉴
+- 설정: 컨트롤러의 톱니바퀴 또는 트레이 메뉴
+- 완전 종료: 컨트롤러의 전원 버튼 또는 트레이 메뉴의 `프로그램 종료`
+
+펫 숨기기는 앱 종료와 다릅니다. 펫을 숨기면 애니메이션을 일시정지하고, 트레이 메뉴에서 다시 표시할 수 있습니다. 컨트롤러와 펫의 표시 상태는 독립적입니다.
+
+## 프로젝트 구조
+
+| 경로 | 역할 |
+| --- | --- |
+| `desktop_pet/app.py` | 시작/종료, 단일 인스턴스 IPC, 트레이, 상태 연결 |
+| `desktop_pet/pet_window.py` | 투명 펫 창, 드래그, 비율 유지 크기 조절 |
+| `desktop_pet/controller.py` | 이동·접기 가능한 플로팅 컨트롤러 |
+| `desktop_pet/animation.py` | 프레임 시간, 반복 방식, 속도, 전환, 일시정지 |
+| `desktop_pet/character.py` | JSON 검증, 경로 제한, PNG/WebP 로딩과 캐시 |
+| `desktop_pet/platform_windows.py` | 전역 단축키와 단일 인스턴스 통신 |
+| `desktop_pet/config.py` | 기본값, 설정 손상 복구, 원자적 저장 |
+| `desktop_pet/identity.py` | 변경 가능한 프로그램 표시 이름 |
+| `assets/characters/` | 캐릭터별 데이터와 이미지 |
+| `tests/` | 애니메이션, 데이터 안전성, 설정, 창과 UI 테스트 |
+
+정지 화면에는 반복 렌더링을 돌리지 않습니다. 애니메이션은 프레임 기한에 맞춰 갱신하고, 전환 중에만 짧은 주기로 합성합니다. 프레임 이미지 캐시는 최대 48 MiB입니다.
+
+## 캐릭터 데이터
+
+각 캐릭터 폴더에는 `character.json`과 이미지 파일을 둡니다. ID는 캐릭터 폴더 이름과 일치해야 하며, 이미지 경로는 해당 폴더 내부의 상대 경로만 허용합니다.
+
+```json
+{
+  "schema_version": 1,
+  "id": "orbit_mote",
+  "name": "Orbit Mote",
+  "author": "제작자",
+  "description": "설명",
+  "version": "1.0.0",
+  "preview": "preview.png",
+  "default_size": 168,
+  "default_animation": "idle",
+  "animations": {
+    "idle": {
+      "playback": "loop",
+      "transition_ms": 110,
+      "frames": [
+        {"src": "idle_00.png", "duration_ms": 240},
+        {"src": "idle_01.webp", "duration_ms": 240}
+      ]
+    },
+    "click": {
+      "playback": "once",
+      "frames": [{"src": "click_00.png", "duration_ms": 100}]
+    }
+  },
+  "triggers": {
+    "mouse_enter": {"animation": "idle", "priority": 20},
+    "click": {"animation": "click", "priority": 80}
+  }
+}
+```
+
+- 애니메이션 이름과 프레임 수는 고정되어 있지 않습니다.
+- 재생 방식은 `loop`, `once`, `ping_pong`이며 프레임별 시간과 선택적 전환 시간을 지정합니다.
+- PNG와 WebP를 지원합니다. 손상된 JSON, 누락/손상 이미지, 폴더 밖 경로가 있는 캐릭터는 건너뛰고 오류를 기록합니다.
+- 캐릭터 데이터는 선언형 JSON과 이미지뿐이며 Python 코드나 시스템 명령을 실행하지 않습니다.
+- ZIP 기반 `.petpack`, 캐릭터 라이브러리, 에디터는 후속 단계입니다.
+
+## 설정과 로그
+
+사용자 설정은 `%APPDATA%\DesktopPet\settings.json`, 로그는 `%APPDATA%\DesktopPet\app.log`에 저장합니다. 설정에는 위치, 크기, 캐릭터 ID, 표시 상태, 최상단 상태, 단축키, 재생 속도와 사용 여부가 포함됩니다. 설정은 임시 파일에 쓴 뒤 교체하며, 손상된 파일은 보존하고 기본값으로 복구합니다.
+
+## 테스트
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+자동화 테스트와 실제 데스크톱 확인은 별도로 기록합니다.
+
+## 다음 단계
+
+이 단계는 창/애니메이션 엔진 기반입니다. 다중 캐릭터, 사용자 정의 이벤트, 패키지 가져오기/내보내기, 제작 UI와 EXE 배포는 별도의 후속 작업으로 남아 있습니다.
