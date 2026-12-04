@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f1f8" />
+    <title>DesktopPet · Stage 02A Soft Glass</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="icons-inline.js" defer></script>
+    <script src="preview.js" defer></script>
+  </head>
+  <body>
+    <div class="gallery-shell">
+      <header class="gallery-header">
+        <div class="wordmark"><span class="wordmark-mark" aria-hidden="true"><span class="icon" data-icon="sparkles"></span></span><span>DesktopPet</span></div>
+        <div class="header-divider"></div>
+        <div class="gallery-context"><span class="eyebrow">DESIGN STUDY · STAGE 02A</span><strong>Soft Glass</strong></div>
+        <span class="preview-only"><span class="preview-dot"></span> 시안 전용 · 실제 엔진과 미연결</span>
+        <a class="header-link" href="design-system-ko.md" target="_blank" rel="noreferrer">디자인 시스템</a>
+      </header>
+
+      <div class="gallery-layout">
+        <nav class="screen-nav" aria-label="시안 화면 목록">
+          <p class="nav-kicker">SCREENS <span>06</span></p>
+          <button class="screen-tab is-active" data-screen="controller" data-title="플로팅 컨트롤러" data-index="01" aria-pressed="true"><span class="icon" data-icon="panel-left"></span><span>플로팅 컨트롤러</span><small>01</small></button>
+          <button class="screen-tab" data-screen="quick-menu" data-title="펫 퀵 메뉴" data-index="02" aria-pressed="false"><span class="icon" data-icon="mouse-pointer-click"></span><span>펫 퀵 메뉴</span><small>02</small></button>
+          <button class="screen-tab" data-screen="settings" data-title="통합 설정" data-index="03" aria-pressed="false"><span class="icon" data-icon="settings-2"></span><span>통합 설정</span><small>03</small></button>
+          <button class="screen-tab" data-screen="library" data-title="펫 라이브러리" data-index="04" aria-pressed="false"><span class="icon" data-icon="grid-2x2"></span><span>펫 라이브러리</span><small>04</small></button>
+          <button class="screen-tab" data-screen="animation" data-title="애니메이션 에디터" data-index="05" aria-pressed="false"><span class="icon" data-icon="layers"></span><span>애니메이션 에디터</span><small>05</small></button>
+          <button class="screen-tab" data-screen="behavior" data-title="상황별 행동" data-index="06" aria-pressed="false"><span class="icon" data-icon="activity"></span><span>상황별 행동</span><small>06</small></button>
+          <div class="nav-bottom">
+            <div class="mini-profile"><img src="../../assets/characters/orbit_mote/preview.png" alt="Orbit Mote" /><span><strong>Orbit Mote</strong><small>현재 시안 캐릭터</small></span><span class="icon" data-icon="chevron-down"></span></div>
+            <p class="nav-version">CONCEPT A · 1.0</p>
+          </div>
+        </nav>
+
+        <main class="preview-area">
+          <div class="preview-toolbar">
+            <div><span class="toolbar-index" id="current-index">01</span><span class="toolbar-title" id="current-title">플로팅 컨트롤러</span><span class="toolbar-tag">A · SOFT GLASS</span></div>
+            <div class="toolbar-actions"><span class="viewport-label"><span class="icon" data-icon="monitor"></span> Windows desktop</span><span class="toolbar-separator"></span><span class="viewport-size">1440 × 900</span></div>
+          </div>
+
+          <div class="screen-stage" id="screen-stage">
+            <section class="artboard artboard-controller is-current" data-artboard="controller" aria-label="플로팅 컨트롤러 시안">
+              <div class="artboard-caption"><span>01 / FLOATING CONTROLLER</span><span>COLLAPSED · EXPANDED · LIGHT / DARK</span></div>
+              <div class="controller-scene">
+                <div class="scene-glow glow-lilac"></div><div class="scene-glow glow-peach"></div>
+                <div class="scene-orbit orbit-one"></div><div class="scene-orbit orbit-two"></div>
+                <div class="scene-pet pet-float"><img src="../../assets/characters/orbit_mote/preview.png" alt="Orbit Mote 캐릭터" /><span class="pet-caption">Orbit Mote · idle</span></div>
+                <div class="widget-state-label label-collapsed"><span class="state-dot"></span> COLLAPSED</div>
+                <div class="widget-state-label label-expanded"><span class="state-dot"></span> EXPANDED</div>
+                <div class="control-capsule control-collapsed glass-light">
+                  <button class="round-control visibility-on" aria-label="펫 표시 중"><span class="icon" data-icon="eye"></span></button>
+                  <span class="status-copy"><strong>Orbit Mote</strong><small>함께 있는 중</small></span>
+                  <span class="capsule-divider"></span>
+                  <button class="round-control expand-control" aria-label="펼치기"><span class="icon" data-icon="chevron-down"></span></button>
+                </div>
+                <div class="control-capsule control-expanded glass-light">
+                  <button class="round-control visibility-on" aria-label="펫 표시 중"><span class="icon" data-icon="eye"></span></button>
+                  <span class="status-copy"><strong>Orbit Mote</strong><small>함께 있는 중</small></span>
+                  <span class="capsule-divider"></span>
+                  <div class="size-control"><span class="icon" data-icon="minus"></span><span class="size-track"><i></i></span><span class="icon" data-icon="plus"></span></div>
+                  <button class="round-control topmost-on" aria-label="항상 위 켜짐"><span class="icon" data-icon="arrow-up"></span></button>
+                  <button class="round-control" aria-label="설정"><span class="icon" data-icon="settings-2"></span></button>
+                  <button class="round-control" aria-label="더 보기"><span class="icon" data-icon="more-horizontal"></span></button>
+                  <span class="capsule-divider"></span>
+                  <button class="round-control expand-control" aria-label="접기"><span class="icon icon-up" data-icon="chevron-down"></span></button>
+                </div>
+                <div class="dark-variant-note">보조 변형 · 딥 라일락 글래스</div>
+                <div class="control-capsule control-dark glass-dark">
+                  <button class="round-control visibility-on" aria-label="펫 표시 중"><span class="icon" data-icon="eye"></span></button>
+                  <span class="status-copy"><strong>Orbit Mote</strong><small>함께 있는 중</small></span>
+                  <span class="capsule-divider"></span>
+                  <button class="round-control topmost-on" aria-label="항상 위 켜짐"><span class="icon" data-icon="arrow-up"></span></button>
+                  <button class="round-control" aria-label="펼치기"><span class="icon" data-icon="chevron-down"></span></button>
+                </div>
+                <div class="scene-footnote"><span class="icon" data-icon="move"></span> 빈 캡슐 영역을 잡아 이동 · 캐릭터와 위젯은 별도 배치</div>
+              </div>
+            </section>
+
+            <section class="artboard artboard-quick" data-artboard="quick-menu" aria-label="펫 퀵 메뉴 시안" hidden>
+              <div class="artboard-caption"><span>02 / PET QUICK MENU</span><span>CONTEXTUAL · CHARACTER-ADJACENT</span></div>
+              <div class="quick-scene">
+                <div class="quick-bloom bloom-a"></div><div class="quick-bloom bloom-b"></div>
+                <div class="quick-pet"><img src="../../assets/characters/orbit_mote/preview.png" alt="Orbit Mote 캐릭터" /><span>마우스 오른쪽 클릭</span></div>
+                <div class="quick-menu glass-light">
+                  <div class="quick-heading"><div class="quick-avatar"><img src="../../assets/characters/orbit_mote/preview.png" alt="" /></div><div><span class="eyebrow">ORBIT MOTE</span><strong>무엇을 할까요?</strong></div><button class="tiny-icon" aria-label="닫기"><span class="icon" data-icon="x"></span></button></div>
+                  <div class="quick-separator"></div>
+                  <button class="quick-row"><span class="menu-icon lavender"><span class="icon" data-icon="eye-off"></span></span><span class="quick-label"><strong>펫 숨기기</strong><small>다시 부를 때까지 쉬어요</small></span><span class="icon row-arrow" data-icon="chevron-down"></span></button>
+                  <button class="quick-row"><span class="menu-icon pink"><span class="icon" data-icon="moon"></span></span><span class="quick-label"><strong>잠자기</strong><small>조용히 휴식 모드로</small></span><span class="icon row-arrow" data-icon="chevron-down"></span></button>
+                  <div class="quick-size"><div><strong>크기</strong><small>캐릭터 비율 유지</small></div><div class="size-presets"><button>작게</button><button class="selected">보통</button><button>크게</button></div></div>
+                  <div class="quick-switch-row"><span class="menu-icon mint"><span class="icon" data-icon="play"></span></span><span class="quick-label"><strong>애니메이션</strong><small>평상시 움직임 재생</small></span><span class="switch is-on" aria-label="켜짐"><i></i></span></div>
+                  <div class="quick-separator"></div>
+                  <button class="quick-row compact-row"><span class="menu-icon quiet"><span class="icon" data-icon="settings-2"></span></span><span class="quick-label"><strong>설정 열기</strong></span><span class="icon row-arrow" data-icon="arrow-right"></span></button>
+                  <button class="quick-row compact-row"><span class="menu-icon quiet"><span class="icon" data-icon="sparkles"></span></span><span class="quick-label"><strong>다른 펫 선택</strong></span><span class="icon row-arrow" data-icon="arrow-right"></span></button>
+                </div>
+                <div class="quick-callout"><span class="callout-line"></span><span>캐릭터 바로 옆에 열리고<br />화면 안쪽으로 위치를 보정</span></div>
+              </div>
+            </section>
+
+            <section class="artboard artboard-settings" data-artboard="settings" aria-label="통합 설정창 시안" hidden>
+              <div class="artboard-caption"><span>03 / UNIFIED SETTINGS</span><span>LIGHT GLASS · CLEAR HIERARCHY</span></div>
+              <div class="settings-window glass-window">
+                <header class="settings-topbar"><div class="brand-small"><span class="brand-mini-mark"><span class="icon" data-icon="sparkles"></span></span><strong>DesktopPet</strong></div><div class="settings-top-title">설정</div><div class="window-actions"><button class="window-action" aria-label="최소화">–</button><button class="window-action close-window" aria-label="닫기"><span class="icon" data-icon="x"></span></button></div></header>
+                <div class="settings-layout">
+                  <aside class="settings-sidebar">
+                    <p class="side-label">WORKSPACE</p>
+                    <button class="setting-nav is-selected"><span class="icon" data-icon="sliders-horizontal"></span> 일반</button>
+                    <button class="setting-nav"><span class="icon" data-icon="heart"></span> 펫</button>
+                    <button class="setting-nav"><span class="icon" data-icon="activity"></span> 행동</button>
+                    <button class="setting-nav"><span class="icon" data-icon="layers"></span> 애니메이션</button>
+                    <button class="setting-nav"><span class="icon" data-icon="keyboard"></span> 단축키</button>
+                    <button class="setting-nav"><span class="icon" data-icon="palette"></span> 테마</button>
+                    <button class="setting-nav"><span class="icon" data-icon="settings-2"></span> 고급</button>
+                    <div class="sidebar-bottom"><div class="help-chip"><span class="icon" data-icon="circle-help"></span><span>도움말</span></div><small>DESIGN PREVIEW · A</small></div>
+                  </aside>
+                  <div class="settings-content">
+                    <div class="content-heading"><div><span class="eyebrow">GENERAL</span><h1>편안한 방식으로 함께해요</h1><p>DesktopPet의 기본 동작을 조정합니다.</p></div><button class="text-button">기본값 복원</button></div>
+                    <div class="profile-banner">
+                      <div class="profile-orb"><img src="../../assets/characters/orbit_mote/preview.png" alt="Orbit Mote" /></div>
+                      <div class="profile-copy"><span class="eyebrow">현재 함께하는 펫</span><strong>Orbit Mote</strong><small>작은 궤도를 도는 초록빛 친구</small></div>
+                      <span class="profile-status"><i></i> 사용 중</span>
+                      <button class="outline-button">라이브러리에서 변경 <span class="icon" data-icon="arrow-right"></span></button>
+                    </div>
+                    <div class="settings-grid">
+                      <section class="settings-group">
+                        <div class="group-heading"><div><h2>화면과 표시</h2><p>펫이 머무는 방식을 정해요.</p></div><span class="group-icon lavender"><span class="icon" data-icon="eye"></span></span></div>
+                        <div class="setting-line"><div><strong>항상 위에 표시</strong><small>다른 창 위에 펫을 유지해요.</small></div><span class="switch is-on"><i></i></span></div>
+                        <div class="setting-line"><div><strong>Windows 시작 시 실행</strong><small>로그인 후 자동으로 시작합니다.</small></div><span class="future-tag">다음 단계</span></div>
+                        <div class="setting-line"><div><strong>유휴 상태에서 쉬기</strong><small>오래 사용하지 않으면 조용해져요.</small></div><span class="switch"><i></i></span></div>
+                      </section>
+                      <section class="settings-group">
+                        <div class="group-heading"><div><h2>움직임</h2><p>기분에 맞게 속도를 바꿔요.</p></div><span class="group-icon rose"><span class="icon" data-icon="activity"></span></span></div>
+                        <div class="setting-line"><div><strong>애니메이션 속도</strong><small>현재 속도 <b>1.0×</b></small></div><span class="speed-dial">1.0× <span class="icon" data-icon="chevron-down"></span></span></div>
+                        <div class="setting-line"><div><strong>애니메이션 재생</strong><small>상황에 따른 움직임을 켜요.</small></div><span class="switch is-on"><i></i></span></div>
+                        <div class="setting-line"><div><strong>전역 표시 단축키</strong><small>다른 앱에서도 빠르게 표시해요.</small></div><kbd class="keycap">Ctrl + Alt + P</kbd></div>
+                      </section>
+                    </div>
+                    <div class="settings-footer"><span>변경 사항은 이 기기에 자동 저장됩니다.</span><button class="primary-button">완료</button></div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="artboard artboard-library" data-artboard="library" aria-label="펫 라이브러리 시안" hidden>
+              <div class="artboard-caption"><span>04 / PET LIBRARY</span><span>CHARACTER-FIRST · COLLECTION</span></div>
+              <div class="library-window glass-window">
+                <div class="library-topline"><div class="brand-small"><span class="brand-mini-mark"><span class="icon" data-icon="sparkles"></span></span><strong>내 펫</strong></div><div class="library-actions"><button class="outline-button"><span class="icon" data-icon="upload"></span> 펫 가져오기</button><button class="primary-button"><span class="icon" data-icon="plus"></span> 새 펫 추가</button></div></div>
+                <div class="library-heading"><div><span class="eyebrow">YOUR COMPANIONS</span><h1>오늘은 누구와 함께할까요?</h1><p>내 캐릭터를 모으고, 마음에 드는 펫을 골라보세요.</p></div><div class="library-count"><strong>01</strong><span>내 펫</span></div></div>
+                <div class="library-controls"><div class="search-field"><span class="icon" data-icon="search"></span><span>이름 또는 제작자로 검색</span><kbd>⌘ K</kbd></div><div class="filter-pills"><button class="filter-active">전체 <span>1</span></button><button>최근 사용</button><button>즐겨찾기</button></div><button class="view-toggle" aria-label="보기 방식"><span class="icon" data-icon="grid-2x2"></span></button></div>
+                <div class="pet-grid">
+                  <article class="pet-card selected-card"><div class="card-art art-lilac"><span class="selected-mark"><span class="icon" data-icon="check"></span></span><div class="art-halo"></div><img src="../../assets/characters/orbit_mote/preview.png" alt="Orbit Mote" /><span class="card-mood">오늘도 곁에</span></div><div class="pet-card-info"><div class="pet-title-row"><div><h2>Orbit Mote</h2><p>DesktopPet demo</p></div><button class="more-button" aria-label="더 보기"><span class="icon" data-icon="more-horizontal"></span></button></div><div class="tag-row"><span>차분함</span><span>초록빛</span><span>데모</span></div><div class="card-footer"><span class="active-caption"><i></i> 현재 사용 중</span><button class="selected-button">선택됨</button></div></div></article>
+                  <article class="add-card"><div class="add-card-inner"><span class="add-illustration"><span class="icon" data-icon="plus"></span></span><strong>새로운 친구를 불러와요</strong><p>나만의 캐릭터 파일을<br />라이브러리에 추가할 수 있어요.</p><button class="outline-button">가져오기 <span class="icon" data-icon="arrow-right"></span></button></div></article>
+                  <article class="add-card subdued-add"><div class="add-card-inner"><span class="add-illustration rose-add"><span class="icon" data-icon="sparkles"></span></span><strong>나만의 펫 만들기</strong><p>프레임과 움직임을 조합해<br />새로운 캐릭터를 준비해요.</p><span class="future-tag">에디터 준비 중</span></div></article>
+                </div>
+                <div class="library-footnote"><span class="icon" data-icon="shield-check"></span> 캐릭터 에셋은 이 기기에서 안전하게 관리됩니다.</div>
+              </div>
+            </section>
+
+            <section class="artboard artboard-animation" data-artboard="animation" aria-label="애니메이션 에디터 시안" hidden>
+              <div class="artboard-caption"><span>05 / ANIMATION EDITOR</span><span>AUTHORING · FRAME TIMELINE</span></div>
+              <div class="editor-window glass-window">
+                <header class="editor-topbar"><div class="brand-small"><span class="brand-mini-mark"><span class="icon" data-icon="layers"></span></span><strong>애니메이션 에디터</strong></div><div class="editor-breadcrumb"><span>Orbit Mote</span><span class="icon" data-icon="chevron-down"></span><span class="crumb-sep">/</span><b>idle</b></div><div class="editor-actions"><span class="save-status"><i></i> 저장됨</span><button class="icon-button" aria-label="더 보기"><span class="icon" data-icon="more-horizontal"></span></button><button class="primary-button">변경 저장</button></div></header>
+                <div class="editor-workspace">
+                  <aside class="animation-sidebar"><div class="panel-heading"><div><span class="eyebrow">ANIMATIONS</span><h2>움직임</h2></div><button class="icon-button soft-icon" aria-label="애니메이션 추가"><span class="icon" data-icon="plus"></span></button></div><div class="animation-list"><button class="animation-item selected"><span class="anim-glyph lilac-glyph"><span class="icon" data-icon="sparkles"></span></span><span><strong>idle</strong><small>평상시 · 4 프레임</small></span><span class="item-dot"></span></button><button class="animation-item"><span class="anim-glyph pink-glyph"><span class="icon" data-icon="eye"></span></span><span><strong>hover</strong><small>마우스 호버 · 4</small></span></button><button class="animation-item"><span class="anim-glyph mint-glyph"><span class="icon" data-icon="mouse-pointer-click"></span></span><span><strong>click</strong><small>클릭 반응 · 4</small></span></button><button class="animation-item"><span class="anim-glyph blue-glyph"><span class="icon" data-icon="moon"></span></span><span><strong>sleep</strong><small>수면 · 3</small></span></button></div><button class="new-animation"><span class="icon" data-icon="plus"></span> 애니메이션 추가</button><div class="sidebar-hint"><span class="icon" data-icon="circle-help"></span><span>이름과 프레임 수는<br />자유롭게 정할 수 있어요.</span></div></aside>
+                  <section class="animation-canvas"><div class="canvas-toolbar"><span>미리보기</span><div class="canvas-tools"><button aria-label="축소"><span class="icon" data-icon="minus"></span></button><span>100%</span><button aria-label="확대"><span class="icon" data-icon="plus"></span></button><span class="tool-divider"></span><button aria-label="배경 전환"><span class="icon" data-icon="grid-2x2"></span></button></div></div><div class="canvas-stage"><div class="canvas-ring ring-a"></div><div class="canvas-ring ring-b"></div><div class="canvas-spark spark-one"></div><div class="canvas-spark spark-two"></div><img src="../../assets/characters/orbit_mote/idle_01.png" alt="Orbit Mote idle 프레임 미리보기" /><div class="canvas-floor"></div><span class="zoom-note">192 × 208 원본 비율</span></div><div class="playback-controls"><div class="playback-left"><button class="transport" aria-label="처음으로"><span class="icon" data-icon="skip-back"></span></button><button class="play-button" aria-label="재생"><span class="icon" data-icon="play"></span></button><button class="transport" aria-label="다음 프레임"><span class="icon" data-icon="skip-forward"></span></button><span class="play-time">00:00.72</span></div><div class="playback-right"><span class="loop-pill"><span class="icon" data-icon="repeat"></span> 반복</span><span class="speed-label">1.0×</span></div></div></section>
+                  <aside class="property-panel"><div class="panel-heading"><div><span class="eyebrow">PROPERTIES</span><h2>애니메이션 속성</h2></div><button class="icon-button" aria-label="닫기"><span class="icon" data-icon="x"></span></button></div><label class="field-label">이름<input value="idle" readonly /></label><label class="field-label">재생 방식<div class="select-mock">반복 재생 <span class="icon" data-icon="chevron-down"></span></div></label><div class="field-row"><label class="field-label">전환 시간<div class="value-control">110 <small>ms</small></div></label><label class="field-label">재생 속도<div class="value-control">1.0 <small>×</small></div></label></div><div class="property-divider"></div><div class="property-info"><span class="icon" data-icon="clock-3"></span><span><strong>총 길이 0.96초</strong><small>4개 프레임 · 초당 약 4.2회</small></span></div><button class="secondary-button full-button"><span class="icon" data-icon="copy"></span> 애니메이션 복제</button><div class="panel-bottom"><button class="danger-link"><span class="icon" data-icon="trash-2"></span> 삭제</button></div></aside>
+                </div>
+                <div class="timeline-panel"><div class="timeline-title"><div><span class="eyebrow">TIMELINE</span><strong>idle · 4 프레임</strong></div><div class="timeline-tools"><button class="icon-button" aria-label="프레임 추가"><span class="icon" data-icon="plus"></span></button><button class="icon-button" aria-label="정렬"><span class="icon" data-icon="sliders-horizontal"></span></button><span class="tool-divider"></span><span class="total-time">총 960 ms</span></div></div><div class="timeline-track"><div class="track-ruler"><span>0 ms</span><span>240 ms</span><span>480 ms</span><span>720 ms</span><span>960 ms</span></div><div class="frames-row"><div class="frame-tile is-selected"><span class="frame-number">01</span><img src="../../assets/characters/orbit_mote/idle_00.png" alt="프레임 1" /><span class="frame-duration">240 ms</span></div><div class="frame-tile"><span class="frame-number">02</span><img src="../../assets/characters/orbit_mote/idle_01.png" alt="프레임 2" /><span class="frame-duration">240 ms</span></div><div class="frame-tile"><span class="frame-number">03</span><img src="../../assets/characters/orbit_mote/idle_02.png" alt="프레임 3" /><span class="frame-duration">240 ms</span></div><div class="frame-tile"><span class="frame-number">04</span><img src="../../assets/characters/orbit_mote/idle_03.png" alt="프레임 4" /><span class="frame-duration">240 ms</span></div><button class="frame-add"><span class="icon" data-icon="plus"></span><small>프레임 추가</small></button></div></div></div>
+              </div>
+            </section>
+
+            <section class="artboard artboard-behavior" data-artboard="behavior" aria-label="상황별 행동 편집기 시안" hidden>
+              <div class="artboard-caption"><span>06 / BEHAVIOR RULES</span><span>TRIGGER → CONDITION → ACTION</span></div>
+              <div class="behavior-window glass-window">
+                <header class="behavior-topbar"><div class="brand-small"><span class="brand-mini-mark"><span class="icon" data-icon="activity"></span></span><strong>상황별 행동</strong></div><div class="behavior-breadcrumb"><span>Orbit Mote</span><span class="icon" data-icon="chevron-down"></span><span class="rule-count">6개 규칙</span></div><div class="editor-actions"><span class="autosave"><i></i> 변경 없음</span><button class="outline-button"><span class="icon" data-icon="play"></span> 테스트</button><button class="primary-button">저장</button></div></header>
+                <div class="behavior-body">
+                  <aside class="trigger-panel"><div class="panel-heading"><div><span class="eyebrow">WHEN</span><h2>발동 조건</h2></div><button class="icon-button soft-icon" aria-label="조건 추가"><span class="icon" data-icon="plus"></span></button></div><div class="trigger-list"><button class="trigger-item is-selected"><span class="trigger-icon lavender"><span class="icon" data-icon="mouse-pointer-click"></span></span><span><strong>마우스 호버</strong><small>mouse_enter</small></span><span class="rule-indicator"></span></button><button class="trigger-item"><span class="trigger-icon pink"><span class="icon" data-icon="arrow-right"></span></span><span><strong>마우스 떠남</strong><small>mouse_leave</small></span></button><button class="trigger-item"><span class="trigger-icon mint"><span class="icon" data-icon="hand"></span></span><span><strong>드래그</strong><small>drag</small></span></button><button class="trigger-item"><span class="trigger-icon peach"><span class="icon" data-icon="sparkles"></span></span><span><strong>클릭</strong><small>click</small></span></button><button class="trigger-item"><span class="trigger-icon blue"><span class="icon" data-icon="moon"></span></span><span><strong>수면 / 깨우기</strong><small>sleep · wake</small></span></button><div class="trigger-divider"><span>확장 아이디어</span></div><button class="trigger-item future-trigger"><span class="trigger-icon neutral"><span class="icon" data-icon="activity"></span></span><span><strong>낮은 활동</strong><small>유휴 상태 감지</small></span><span class="future-tag">예정</span></button><button class="trigger-item future-trigger"><span class="trigger-icon neutral"><span class="icon" data-icon="sparkles"></span></span><span><strong>랜덤 행동</strong><small>확률 기반 선택</small></span><span class="future-tag">예정</span></button><button class="trigger-item future-trigger"><span class="trigger-icon neutral"><span class="icon" data-icon="app-window"></span></span><span><strong>앱 포커스</strong><small>창 활성 / 비활성</small></span><span class="future-tag">예정</span></button></div></aside>
+                  <section class="rule-editor"><div class="rule-title"><div><span class="eyebrow">RULE EDITOR</span><h1>마우스가 펫 위에 올라오면</h1><p>조건과 행동을 한 흐름으로 연결해요.</p></div><span class="enabled-pill"><i></i> 사용 중</span></div><div class="rule-flow"><div class="flow-step"><span class="step-number">01</span><div class="step-copy"><span class="eyebrow">TRIGGER</span><strong>마우스 진입</strong><small>커서가 펫 영역에 들어올 때</small></div><span class="flow-icon lavender"><span class="icon" data-icon="mouse-pointer-click"></span></span></div><div class="flow-connector"><i></i><span class="icon" data-icon="arrow-down"></span></div><div class="flow-step condition-step"><span class="step-number">02</span><div class="step-copy"><span class="eyebrow">CONDITION</span><strong>펫이 잠들어 있지 않음</strong><small>is_sleeping = false</small></div><button class="mini-edit" aria-label="조건 편집"><span class="icon" data-icon="settings-2"></span></button></div><div class="flow-connector"><i></i><span class="icon" data-icon="arrow-down"></span></div><div class="flow-step action-step"><span class="step-number">03</span><div class="step-copy"><span class="eyebrow">ANIMATION</span><strong>hover</strong><small>Orbit Mote · 4 프레임 · 반복</small></div><div class="action-preview"><img src="../../assets/characters/orbit_mote/hover_01.png" alt="hover 애니메이션 미리보기" /></div><button class="mini-edit" aria-label="애니메이션 바꾸기"><span class="icon" data-icon="chevron-down"></span></button></div></div><div class="flow-footer"><span class="icon" data-icon="circle-help"></span><span>우선순위가 높은 규칙이 먼저 적용됩니다.</span><button>우선순위 설정 <span class="icon" data-icon="arrow-right"></span></button></div></section>
+                  <aside class="rule-properties"><div class="panel-heading"><div><span class="eyebrow">ADVANCED</span><h2>세부 동작</h2></div><button class="icon-button" aria-label="더 보기"><span class="icon" data-icon="more-horizontal"></span></button></div><label class="field-label">우선순위<div class="property-slider"><span>20</span><i><b></b></i><span>100</span></div></label><div class="property-preset"><span class="priority-chip">20 <small>기본</small></span><span class="priority-note">낮은 우선순위</span></div><div class="property-divider"></div><div class="mini-setting"><div><strong>반복 재생</strong><small>애니메이션 설정 따름</small></div><span class="switch is-on"><i></i></span></div><div class="mini-setting"><div><strong>랜덤 확률</strong><small>랜덤 트리거에서만</small></div><span class="disabled-value">—</span></div><div class="mini-setting"><div><strong>대기 시간</strong><small>재발동 전 쉬는 시간</small></div><span class="value-inline">0.5 <small>초</small></span></div><div class="property-divider"></div><div class="rule-note"><span class="icon" data-icon="shield-check"></span><span>조건과 애니메이션은<br />캐릭터 데이터에 저장됩니다.</span></div></aside>
+                </div>
+              </div>
+            </section>
+          </div>
+          <footer class="preview-footer"><span><span class="footer-dot"></span> 정적 시안 · 엔진, 설정 저장, 실제 애니메이션 동작 없음</span><span id="footer-screen">01 · 컨트롤러의 접힘과 펼침 구조</span></footer>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>
