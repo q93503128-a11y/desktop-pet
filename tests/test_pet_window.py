@@ -38,6 +38,22 @@ class PetWindowTests(unittest.TestCase):
         finally:
             window.close()
 
+    def test_visible_non_topmost_window_keeps_transparency_and_no_focus_flags(self) -> None:
+        window = PetWindow(always_on_top=False)
+        try:
+            frame = self.character.animations["idle"].frames[0]
+            window.set_frame(load_image(str(frame.path)))
+            window.show()
+            self.app.processEvents()
+
+            self.assertTrue(window.isVisible())
+            self.assertFalse(window.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+            self.assertTrue(window.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus)
+            self.assertTrue(window.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
+            self.assertTrue(window.testAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating))
+        finally:
+            window.close()
+
 
 if __name__ == "__main__":
     unittest.main()

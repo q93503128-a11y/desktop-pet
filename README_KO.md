@@ -44,6 +44,8 @@ Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입
 | `desktop_pet/identity.py` | 변경 가능한 프로그램 표시 이름 |
 | `assets/characters/` | 캐릭터별 데이터와 이미지 |
 | `tests/` | 애니메이션, 데이터 안전성, 설정, 창과 UI 테스트 |
+| `docs/stage-01.5-stability-ko.md` | 펫 표시 원인, 검증 결과, 한계 |
+| `docs/ui-handoff-ko.md` | UI와 기능 로직 연결, 후속 디자인 연결 지점 |
 
 정지 화면에는 반복 렌더링을 돌리지 않습니다. 애니메이션은 프레임 기한에 맞춰 갱신하고, 전환 중에만 짧은 주기로 합성합니다. 프레임 이미지 캐시는 최대 48 MiB입니다.
 
@@ -100,6 +102,8 @@ Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입
 ```
 
 자동화 테스트와 실제 데스크톱 확인은 별도로 기록합니다.
+
+Stage 01.5의 원인 분석, 자동/실제 검증 구분과 알려진 미검증 항목은 [`docs/stage-01.5-stability-ko.md`](docs/stage-01.5-stability-ko.md)를, 현재 UI의 기능 연결과 후속 화면 연결 지점은 [`docs/ui-handoff-ko.md`](docs/ui-handoff-ko.md)를 참조하세요.
 
 ## 다음 단계
 

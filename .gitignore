@@ -2,3 +2,15 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+artifacts/
+.stage15-test-profile/
+.test-profile/
+build/
+dist/
+*.log
+settings.json
+settings.json.corrupt-*
+*.tmp
+.ruff_cache/
+.mypy_cache/
+.coverage
