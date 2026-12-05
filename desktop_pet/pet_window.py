@@ -19,6 +19,7 @@ class PetWindow(QWidget):
     showControllerRequested = Signal()
     hideRequested = Signal()
     quitRequested = Signal()
+    quickMenuRequested = Signal(int, int)
 
     def __init__(self, always_on_top: bool = True) -> None:
         flags = Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
@@ -153,15 +154,6 @@ class PetWindow(QWidget):
         self.positionChanged.emit(self.x(), self.y())
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
-        menu = QMenu(self)
-        show_controller = menu.addAction("컨트롤러 표시")
-        hide_pet = menu.addAction("펫 숨기기")
-        menu.addSeparator()
-        quit_action = menu.addAction("프로그램 종료")
-        chosen = menu.exec(event.globalPos())
-        if chosen is show_controller:
-            self.showControllerRequested.emit()
-        elif chosen is hide_pet:
-            self.hideRequested.emit()
-        elif chosen is quit_action:
-            self.quitRequested.emit()
+        position = event.globalPos()
+        self.quickMenuRequested.emit(position.x(), position.y())
+        event.accept()

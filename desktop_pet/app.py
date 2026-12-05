@@ -12,7 +12,6 @@ from PySide6.QtGui import QAction, QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import (
     QApplication,
-    QDialog,
     QMenu,
     QMessageBox,
     QSystemTrayIcon,
@@ -23,6 +22,7 @@ from .character import Character, CharacterError, scan_characters
 from .config import APP_DATA_DIR, SettingsStore
 from .controller import FloatingController
 from .identity import APP_NAME
+from .manager_window import ManagerWindow
 from .pet_window import PetWindow
 from .platform_windows import (
     GlobalHotkey,
@@ -31,7 +31,9 @@ from .platform_windows import (
     forward_to_existing_instance,
     instance_server_name,
 )
-from .settings_dialog import SettingsDialog
+from .quick_menu import PetQuickMenu
+from .state import AppSnapshot
+from .ui_theme import configure_app_font
 
 log = logging.getLogger(__name__)
 APP_ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +100,7 @@ class DesktopPet:
         self.app.setWindowIcon(make_icon())
         self.app.setQuitOnLastWindowClosed(False)
         self.app.setStyle("Fusion")
+        configure_app_font(self.app)
         self.store = SettingsStore()
         self.settings = self.store.load()
         for message in self.store.errors:
@@ -115,13 +118,16 @@ class DesktopPet:
         self.character = self.characters[self.settings["character_id"]]
 
         self.player = AnimationPlayer(self.character)
+        self.manager: ManagerWindow | None = None
         self.pet = PetWindow(bool(self.settings["always_on_top"]))
         self.pet.set_width(int(self.settings["pet_width"]), persist=False)
         self.pet.set_frame(self.player.current_frame) if self.player.current_frame else None
         self.pet.restore_position(self.settings["pet_x"], self.settings["pet_y"])
         self.player.frameChanged.connect(self.pet.set_frame)
         self.player.finished.connect(self._animation_finished)
+        self.player.animationChanged.connect(lambda _name: self._refresh_surfaces())
         self.pet.triggerRequested.connect(self._on_trigger)
+        self.pet.quickMenuRequested.connect(self._show_quick_menu)
         self.pet.positionChanged.connect(self._save_pet_position)
         self.pet.widthChanged.connect(self._save_pet_width)
         self.pet.showControllerRequested.connect(self.show_controller)
@@ -152,6 +158,17 @@ class DesktopPet:
         self.controller.quitRequested.connect(self.app.quit)
         self.controller.positionChanged.connect(self._save_controller_position)
         self.controller.expandedChanged.connect(self._save_controller_expanded)
+
+        self.quick_menu = PetQuickMenu(self.pet)
+        self.quick_menu.petVisibilityRequested.connect(self.set_pet_visible)
+        self.quick_menu.sleepRequested.connect(self.toggle_sleep)
+        self.quick_menu.sizeRequested.connect(self._set_pet_width)
+        self.quick_menu.animationsRequested.connect(self._set_animations_enabled)
+        self.quick_menu.alwaysOnTopRequested.connect(self._set_always_on_top)
+        self.quick_menu.settingsRequested.connect(self.open_settings)
+        self.quick_menu.controllerRequested.connect(self.toggle_controller_visibility)
+        self.quick_menu.characterRequested.connect(self._select_character)
+        self.quick_menu.quitRequested.connect(self.app.quit)
 
         self.tray = QSystemTrayIcon(make_icon(), self.app)
         self.tray.setToolTip(APP_NAME)
@@ -290,8 +307,7 @@ class DesktopPet:
         else:
             self.pet.hide()
             self.player.pause()
-        self.controller.set_pet_visible(visible)
-        self._update_tray_text()
+        self._refresh_surfaces()
         self._schedule_save()
 
     def toggle_pet_visibility(self) -> None:
@@ -300,7 +316,7 @@ class DesktopPet:
     def show_controller(self) -> None:
         self.controller.show()
         self.controller.raise_()
-        self._update_tray_text()
+        self._refresh_surfaces()
         self._schedule_save()
 
     def toggle_controller_visibility(self) -> None:
@@ -308,7 +324,7 @@ class DesktopPet:
             self.controller.hide()
         else:
             self.show_controller()
-        self._update_tray_text()
+        self._refresh_surfaces()
         self._schedule_save()
 
     def _update_tray_text(self) -> None:
@@ -316,7 +332,52 @@ class DesktopPet:
         self.controller_action.setText(
             "컨트롤러 숨기기" if self.controller.isVisible() else "컨트롤러 표시"
         )
-        self.controller.set_pet_visible(self.pet.isVisible())
+        if self.controller:
+            self.controller.set_pet_visible(self.pet.isVisible())
+
+    def snapshot(self) -> AppSnapshot:
+        return AppSnapshot(
+            character=self.character,
+            characters=tuple(sorted(self.characters.values(), key=lambda item: item.name.casefold())),
+            pet_visible=self.pet.isVisible(),
+            controller_visible=self.controller.isVisible(),
+            always_on_top=bool(self.pet.windowFlags() & Qt.WindowType.WindowStaysOnTopHint),
+            sleeping=self._is_sleeping(),
+            pet_width=self.pet.width(),
+            animations_enabled=bool(self.settings["animations_enabled"]),
+            animation_speed=float(self.settings["animation_speed"]),
+            global_hotkey=str(self.settings["global_hotkey"]),
+            current_animation=self.player.current_name or "",
+        )
+
+    def _refresh_surfaces(self) -> None:
+        if not hasattr(self, "controller") or not hasattr(self, "pet"):
+            return
+        state = self.snapshot()
+        self.controller.set_character_name(state.character.name)
+        self.controller.set_pet_visible(state.pet_visible)
+        self.controller.set_pet_width(state.pet_width)
+        self.controller.set_always_on_top(state.always_on_top)
+        self.controller.set_sleep_available("sleep" in state.character.triggers and "wake" in state.character.triggers)
+        self.controller.set_sleeping(state.sleeping)
+        self._update_tray_text()
+        if self.manager is not None:
+            self.manager.apply_snapshot(state)
+
+    def _show_quick_menu(self, x: int, y: int) -> None:
+        self.quick_menu.show_for(self.snapshot(), QPoint(x, y))
+
+    def _set_animations_enabled(self, enabled: bool) -> None:
+        enabled = bool(enabled)
+        if self.settings["animations_enabled"] == enabled:
+            return
+        self.settings["animations_enabled"] = enabled
+        if enabled and self.pet.isVisible():
+            self.player.resume()
+        else:
+            self.player.pause()
+        self._schedule_save()
+        self._refresh_surfaces()
 
     def _tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
@@ -330,6 +391,7 @@ class DesktopPet:
         self.pet.apply_always_on_top(enabled)
         self.controller.set_always_on_top(enabled)
         self._schedule_save()
+        self._refresh_surfaces()
 
     def _on_trigger(self, event_name: str) -> None:
         if not self.settings["animations_enabled"]:
@@ -380,42 +442,77 @@ class DesktopPet:
         else:
             self._on_trigger("sleep")
             self.controller.set_sleeping(self._is_sleeping())
+        self._refresh_surfaces()
 
     def _is_sleeping(self) -> bool:
         sleep_trigger = self.character.triggers.get("sleep")
         return bool(sleep_trigger and self.player.current_name == sleep_trigger.animation)
 
+    def open_manager(self, page: str = "overview") -> None:
+        if self.manager is None:
+            self.manager = ManagerWindow(self.snapshot())
+            self.manager.petVisibilityRequested.connect(self.set_pet_visible)
+            self.manager.sleepRequested.connect(self.toggle_sleep)
+            self.manager.sizeRequested.connect(self._set_pet_width)
+            self.manager.alwaysOnTopRequested.connect(self._set_always_on_top)
+            self.manager.animationsRequested.connect(self._set_animations_enabled)
+            self.manager.settingsApplyRequested.connect(self._apply_manager_settings)
+            self.manager.characterRequested.connect(self._select_character)
+            self.manager.quitRequested.connect(self.app.quit)
+        else:
+            self.manager.apply_snapshot(self.snapshot(), reset_settings=True)
+        self.manager.open_page(page)
+        self.manager.show()
+        self.manager.raise_()
+        self.manager.activateWindow()
+
     def open_settings(self) -> None:
-        dialog = SettingsDialog(self.characters, self.settings)
-        dialog.setStyleSheet(
-            "QDialog { background: #f4f6fa; } QLabel { color: #263245; }"
-            "QPushButton { padding: 6px 12px; border-radius: 8px; background: #e2e8f1; }"
-            "QPushButton:hover { background: #d4deeb; }"
-        )
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-        values = dialog.values()
-        new_hotkey = values["global_hotkey"] or self.settings["global_hotkey"]
-        ok, detail = self.hotkey.change(new_hotkey)
-        if not ok:
-            QMessageBox.warning(None, "단축키를 등록하지 못했습니다", detail)
-            return
-        old_character = self.character.id
-        new_character_id = values["character_id"]
-        self.settings.update(values)
-        if new_character_id != old_character:
-            self._select_character(new_character_id)
-        self.player.set_speed(float(self.settings["animation_speed"]))
-        if self.settings["animations_enabled"]:
-            if self.pet.isVisible():
-                self.player.resume()
+        self.open_manager("settings")
+
+    def _apply_manager_settings(self, values: dict) -> None:
+        new_hotkey = str(values.get("global_hotkey", self.settings["global_hotkey"]))[:64]
+        if not new_hotkey:
+            new_hotkey = str(self.settings["global_hotkey"])
+        if new_hotkey != self.settings["global_hotkey"]:
+            ok, detail = self.hotkey.change(new_hotkey)
+            if not ok:
+                if self.manager:
+                    self.manager.apply_snapshot(self.snapshot(), reset_settings=True)
+                    self.manager.show_error(f"단축키를 등록하지 못했습니다. 기존 설정을 유지했습니다.\n{detail}")
+                return
+        try:
+            speed = max(0.1, min(4.0, float(values.get("animation_speed", self.settings["animation_speed"]))))
+        except (TypeError, ValueError):
+            speed = float(self.settings["animation_speed"])
+        animations_enabled = bool(values.get("animations_enabled", self.settings["animations_enabled"]))
+        always_on_top = bool(values.get("always_on_top", self.settings["always_on_top"]))
+        self.settings["global_hotkey"] = new_hotkey
+        self.settings["animation_speed"] = speed
+        self.settings["animations_enabled"] = animations_enabled
+        self.player.set_speed(speed)
+        if animations_enabled and self.pet.isVisible():
+            self.player.resume()
         else:
             self.player.pause()
-        self._schedule_save()
+        if always_on_top != bool(self.settings["always_on_top"]):
+            self._set_always_on_top(always_on_top)
+        else:
+            self.settings["always_on_top"] = always_on_top
+            self._schedule_save()
+        self._refresh_surfaces()
+        if self.manager:
+            self.manager.apply_snapshot(self.snapshot(), reset_settings=True)
+            self.manager.settings_feedback.setStyleSheet("color: #4E9579; font-size: 11px;")
+            self.manager.settings_feedback.setText("설정을 적용했습니다.")
 
     def _select_character(self, character_id: str) -> None:
+        if character_id not in self.characters:
+            return
+        self.settings["character_id"] = character_id
         character = self.characters[character_id]
         if character.id == self.character.id:
+            self._schedule_save()
+            self._refresh_surfaces()
             return
         self.player.pause()
         self.player.deleteLater()
@@ -423,6 +520,7 @@ class DesktopPet:
         self.player = AnimationPlayer(character, self.app)
         self.player.frameChanged.connect(self.pet.set_frame)
         self.player.finished.connect(self._animation_finished)
+        self.player.animationChanged.connect(lambda _name: self._refresh_surfaces())
         self.player.set_speed(float(self.settings["animation_speed"]))
         self.player.play(character.default_animation, priority=0, force=True)
         self.pet.set_width(character.default_size)
@@ -430,6 +528,8 @@ class DesktopPet:
         self.controller.set_sleeping(False)
         if not self.settings["animations_enabled"] or not self.pet.isVisible():
             self.player.pause()
+        self._refresh_surfaces()
+        self._schedule_save()
 
     def _accept_instance_request(self) -> None:
         while self.server.hasPendingConnections():
@@ -515,6 +615,10 @@ class DesktopPet:
         self.hotkey.close()
         self.tray.hide()
         self.server.close()
+        self.quick_menu.close()
+        if self.manager:
+            self.manager.shutdown()
+            self.manager = None
         self.pet.close()
         self.controller.close()
         log.info("정상 종료")

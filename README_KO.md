@@ -1,6 +1,8 @@
 # DesktopPet
 
-Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입니다. 프로그램 코드와 캐릭터 데이터가 분리되어 있으며, 실행 중 인터넷이나 외부 API를 사용하지 않습니다. 데모 캐릭터의 기하학 PNG는 프로젝트의 생성 스크립트로 만들었습니다.
+Windows용 독립 실행형 데스크톱 펫 플랫폼 프로토타입입니다. 현재 런타임은 로컬 캐릭터 manifest와 투명 PNG/WebP 프레임 애니메이션을 지원합니다. 핵심 펫 동작은 인터넷이나 외부 API에 의존하지 않습니다. 프로그램 코드와 캐릭터 데이터는 별도로 관리합니다.
+
+제품의 현재 범위와 상태는 [제품 기획](docs/PRODUCT_PLAN_KO.md), 실제/목표 구조는 [아키텍처](docs/ARCHITECTURE_KO.md), 현재 UI 연결과 제약은 [UI 구현 명세](docs/UI_IMPLEMENTATION_SPEC_KO.md), 검증 기준은 [품질 게이트](docs/QUALITY_GATES_KO.md)를 참고하세요. Codex 작업 규칙은 [AGENTS.md](AGENTS.md)입니다.
 
 ## 요구 사항
 
@@ -34,7 +36,10 @@ Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입
 
 | 경로 | 역할 |
 | --- | --- |
-| `desktop_pet/app.py` | 시작/종료, 단일 인스턴스 IPC, 트레이, 상태 연결 |
+| `desktop_pet/app.py` | 시작/종료, 단일 인스턴스 IPC, 트레이, 응용 명령과 상태 연결 |
+| `desktop_pet/manager_window.py` | 통합 관리창: 동반자, 캐릭터, 애니메이션, 상황별 행동, 설정 |
+| `desktop_pet/quick_menu.py` | 펫 우클릭 Soft Glass 퀵 메뉴 |
+| `desktop_pet/ui_theme.py`, `desktop_pet/state.py` | UI 테마/아이콘과 읽기 전용 상태 전달 |
 | `desktop_pet/pet_window.py` | 투명 펫 창, 드래그, 비율 유지 크기 조절 |
 | `desktop_pet/controller.py` | 이동·접기 가능한 플로팅 컨트롤러 |
 | `desktop_pet/animation.py` | 프레임 시간, 반복 방식, 속도, 전환, 일시정지 |
@@ -46,6 +51,13 @@ Windows용 독립 실행형 데스크톱 펫 엔진의 Stage 01 기준 버전입
 | `tests/` | 애니메이션, 데이터 안전성, 설정, 창과 UI 테스트 |
 | `docs/stage-01.5-stability-ko.md` | 펫 표시 원인, 검증 결과, 한계 |
 | `docs/ui-handoff-ko.md` | UI와 기능 로직 연결, 후속 디자인 연결 지점 |
+| `docs/PRODUCT_PLAN_KO.md` | 제품 단일 기획 기준, ID별 상태와 로드맵 |
+| `docs/ARCHITECTURE_KO.md` | 현재 구조, 상태 소유권, 미래 런타임/렌더러 경계 |
+| `docs/UI_IMPLEMENTATION_SPEC_KO.md` | Soft Glass 화면의 현재 기능 연결과 비활성 정책 |
+| `docs/QUALITY_GATES_KO.md` | 자동/실제 Windows 검증 구분과 통과 기준 |
+| `docs/STAGE02B_HANDOFF_KO.md` | UI 연결 구조, 제한 사항, Stage 03 인수인계 |
+| `design/stage-02a/` | 보존된 정적 Soft Glass 시안, 디자인 시스템 및 PNG |
+| `artifacts/stage-02b/` | 현재 코드의 Qt offscreen 캡처 8개 (로컬 산출물, Git 제외) |
 
 정지 화면에는 반복 렌더링을 돌리지 않습니다. 애니메이션은 프레임 기한에 맞춰 갱신하고, 전환 중에만 짧은 주기로 합성합니다. 프레임 이미지 캐시는 최대 48 MiB입니다.
 
@@ -107,4 +119,4 @@ Stage 01.5의 원인 분석, 자동/실제 검증 구분과 알려진 미검증 
 
 ## 다음 단계
 
-이 단계는 창/애니메이션 엔진 기반입니다. 다중 캐릭터, 사용자 정의 이벤트, 패키지 가져오기/내보내기, 제작 UI와 EXE 배포는 별도의 후속 작업으로 남아 있습니다.
+Stage 02B UI는 Qt Widgets로 구현됐으며 기존 펫 창과 애니메이션 런타임에 명령 신호로 연결됩니다. 자동화 테스트와 캡처는 [품질 게이트](docs/QUALITY_GATES_KO.md)에 기록했습니다. 실제 Windows 마우스/키보드/트레이 상호작용과 DPI/모니터 검수는 아직 필요합니다. 행동 엔진, `.petpack`, 렌더러 확장과 EXE 배포는 후속 단계입니다. 일반 사용자용 프레임 제작 편집기와 육성 시스템은 MVP 범위가 아닙니다.

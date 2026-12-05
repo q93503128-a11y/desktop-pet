@@ -49,6 +49,10 @@ class AnimationPlayer(QObject):
     def is_paused(self) -> bool:
         return self._paused
 
+    @property
+    def speed(self) -> float:
+        return self._speed
+
     def play(self, name: str, priority: int = 0, speed: float | None = None, force: bool = False) -> bool:
         if name not in self.character.animations:
             raise KeyError(f"알 수 없는 애니메이션: {name}")
