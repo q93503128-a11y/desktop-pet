@@ -13,6 +13,7 @@ class AnimationPlayer(QObject):
     """Manifest-driven image animation with one-shot timing and short cross-fades."""
 
     frameChanged = Signal(QImage)
+    frameIndexChanged = Signal(int)
     animationChanged = Signal(str)
     finished = Signal(str)
 
@@ -46,6 +47,10 @@ class AnimationPlayer(QObject):
         return self._current_frame
 
     @property
+    def current_frame_index(self) -> int | None:
+        return self._index if self._clip is not None else None
+
+    @property
     def is_paused(self) -> bool:
         return self._paused
 
@@ -72,6 +77,7 @@ class AnimationPlayer(QObject):
         self._priority = max(0, min(100, int(priority)))
         first = self._image_at(clip, 0)
         self.animationChanged.emit(name)
+        self.frameIndexChanged.emit(self._index)
         if previous is not None and clip.transition_ms and not previous.isNull():
             self._begin_transition(previous, first, clip.transition_ms)
         else:
@@ -169,6 +175,7 @@ class AnimationPlayer(QObject):
         else:
             next_index = self._index + 1
         self._index = next_index
+        self.frameIndexChanged.emit(self._index)
         self._current_frame = self._image_at(self._clip, self._index)
         self.frameChanged.emit(self._current_frame)
         self._schedule_frame(self._clip.frames[self._index].duration_ms)

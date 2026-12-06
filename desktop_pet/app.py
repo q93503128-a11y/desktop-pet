@@ -103,6 +103,9 @@ class DesktopPet:
         configure_app_font(self.app)
         self.store = SettingsStore()
         self.settings = self.store.load()
+        self._controller_user_visible = bool(self.settings["controller_visible"])
+        self._manager_active = False
+        self._shutting_down = False
         for message in self.store.errors:
             log.warning(message)
 
@@ -219,7 +222,7 @@ class DesktopPet:
 
         if self.settings["pet_visible"]:
             self.pet.show()
-        if self.settings["controller_visible"]:
+        if self._controller_user_visible:
             self.controller.show()
         if self.catalog_errors or self.store.errors:
             QTimer.singleShot(900, self._show_recovery_notice)
@@ -290,7 +293,7 @@ class DesktopPet:
 
     def _save_settings(self) -> None:
         self.settings["pet_visible"] = self.pet.isVisible()
-        self.settings["controller_visible"] = self.controller.isVisible()
+        self.settings["controller_visible"] = self._controller_user_visible
         self.settings["always_on_top"] = bool(self.pet.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         self.settings["controller_expanded"] = self.controller.is_expanded
         try:
@@ -314,23 +317,39 @@ class DesktopPet:
         self.set_pet_visible(not self.pet.isVisible())
 
     def show_controller(self) -> None:
-        self.controller.show()
-        self.controller.raise_()
+        self._controller_user_visible = True
+        self.settings["controller_visible"] = True
+        self._apply_controller_visibility()
         self._refresh_surfaces()
         self._schedule_save()
 
     def toggle_controller_visibility(self) -> None:
-        if self.controller.isVisible():
-            self.controller.hide()
-        else:
-            self.show_controller()
+        self._controller_user_visible = not self._controller_user_visible
+        self.settings["controller_visible"] = self._controller_user_visible
+        self._apply_controller_visibility()
         self._refresh_surfaces()
         self._schedule_save()
+
+    def _apply_controller_visibility(self) -> None:
+        should_show = self._controller_user_visible and not self._manager_active and not self._shutting_down
+        if should_show and not self.controller.isVisible():
+            self.controller.show()
+            self.controller.raise_()
+        elif not should_show and self.controller.isVisible():
+            self.controller.hide()
+
+    def _set_manager_active(self, active: bool) -> None:
+        active = bool(active)
+        if self._manager_active == active:
+            return
+        self._manager_active = active
+        self._apply_controller_visibility()
+        self._refresh_surfaces()
 
     def _update_tray_text(self) -> None:
         self.pet_action.setText("펫 숨기기" if self.pet.isVisible() else "펫 표시")
         self.controller_action.setText(
-            "컨트롤러 숨기기" if self.controller.isVisible() else "컨트롤러 표시"
+            "컨트롤러 숨기기" if self._controller_user_visible else "컨트롤러 표시"
         )
         if self.controller:
             self.controller.set_pet_visible(self.pet.isVisible())
@@ -348,6 +367,7 @@ class DesktopPet:
             animation_speed=float(self.settings["animation_speed"]),
             global_hotkey=str(self.settings["global_hotkey"]),
             current_animation=self.player.current_name or "",
+            controller_temporarily_hidden=self._controller_user_visible and self._manager_active,
         )
 
     def _refresh_surfaces(self) -> None:
@@ -451,6 +471,7 @@ class DesktopPet:
     def open_manager(self, page: str = "overview") -> None:
         if self.manager is None:
             self.manager = ManagerWindow(self.snapshot())
+            self.manager.activeStateChanged.connect(self._set_manager_active)
             self.manager.petVisibilityRequested.connect(self.set_pet_visible)
             self.manager.sleepRequested.connect(self.toggle_sleep)
             self.manager.sizeRequested.connect(self._set_pet_width)
@@ -461,6 +482,7 @@ class DesktopPet:
             self.manager.quitRequested.connect(self.app.quit)
         else:
             self.manager.apply_snapshot(self.snapshot(), reset_settings=True)
+        self._set_manager_active(True)
         self.manager.open_page(page)
         self.manager.show()
         self.manager.raise_()
@@ -610,6 +632,7 @@ class DesktopPet:
         return output
 
     def shutdown(self) -> None:
+        self._shutting_down = True
         self._save_timer.stop()
         self._save_settings()
         self.hotkey.close()

@@ -20,6 +20,7 @@
 | `desktop_pet/quick_menu.py` | 펫 우클릭용 상태 기반 메뉴 |
 | `assets/ui/icons/` | Stage 02A에서 선택한 Lucide SVG 아이콘과 라이선스 |
 | `scripts/capture_ui_stage02b.py` | Qt offscreen 화면 캡처 생성기 |
+| `scripts/capture_ui_stage02c.py` | Stage 02C 수정 화면 9종의 Qt offscreen 캡처 생성기 |
 | `tests/` | 애니메이션, 캐릭터 데이터, 설정, 컨트롤러, 펫 창과 합성 캡처 자동 테스트 |
 
 `DesktopPet`은 현재 조립자와 응용 서비스 역할을 함께 맡는다. 설정 딕셔너리와 실제 창/플레이어가 런타임 상태의 근거이며, UI 버튼 신호는 이 조립자가 처리한다. Stage 02B는 이 구조를 전면 교체하지 않는다.
@@ -31,11 +32,13 @@
 - 펫 숨김 시 `AnimationPlayer.pause()`, 표시 시 설정이 허용할 때 재개한다. 실제 펫 창의 `isVisible()`이 표시 상태의 즉시 권위자다.
 - 단일 인스턴스 mutex/QLocalServer는 다른 실행 요청을 기존 앱으로 전달한다.
 - Stage 02B의 퀵 메뉴는 `PetWindow`의 우클릭 이벤트에서 앱 조립자에게 좌표를 알리고, 앱이 `PetQuickMenu`를 현재 스냅샷으로 생성한다.
-- Stage 02B의 `ManagerWindow`는 앱이 소유하는 하나의 모델리스 창이다. 모든 페이지는 같은 창의 stack에서 전환한다. 창 닫기는 앱 종료가 아니라 창 숨김이다.
+- `ManagerWindow`는 앱이 소유하는 하나의 모델리스 창이다. 모든 페이지는 같은 창의 stack에서 전환한다. 창 닫기는 앱 종료가 아니라 창 숨김이다.
+- `ManagerWindow.activeStateChanged`는 활성화/비활성화/최소화/닫힘을 앱에 알린다. 사용자가 컨트롤러를 표시해 둔 상태에서 관리창을 사용할 때 실제 컨트롤러 창만 잠시 숨기며, 저장되는 사용자 표시 의도는 변경하지 않는다.
+- 컨트롤러 접힘/펼침은 실제 `geometry`를 애니메이션한다. 레이아웃을 무효화·재배치한 뒤 크기 힌트를 읽으며, 새 전환은 이전 `QPropertyAnimation`을 중단하고 증가하는 serial로 오래된 완료 콜백을 무시한다.
 
 ## 애니메이션 플레이어와 데이터 로더
 
-`Character`와 하위 `Animation`/`Frame`/`Trigger`는 로더가 생성한 읽기 전용 데이터 객체다. `AnimationPlayer`는 현재 캐릭터의 clip 이름, 프레임 인덱스, 방향, 타이머와 전환 상태를 소유한다. UI는 공개된 이름/현재 `QImage` 신호나 캐릭터 manifest 메타데이터만 읽는다. `_index`, `_timer`, `_clip` 같은 비공개 필드에 접근하지 않는다.
+`Character`와 하위 `Animation`/`Frame`/`Trigger`는 로더가 생성한 읽기 전용 데이터 객체다. `AnimationPlayer`는 현재 캐릭터의 clip 이름, 프레임 인덱스, 방향, 타이머와 전환 상태를 소유한다. UI는 공개된 이름/현재 `QImage`/`frameIndexChanged(int)` 신호나 캐릭터 manifest 메타데이터만 읽는다. `_index`, `_timer`, `_clip` 같은 비공개 필드에 접근하지 않는다. `frameIndexChanged`는 관리창의 읽기 전용 프레임 강조 표시에 쓴다.
 
 캐릭터 JSON은 코드가 아닌 선언형 데이터다. `_safe_asset_path()`는 캐릭터 루트 밖 경로를 거부하고, 로더는 manifest 크기, clip/frame 수, 이미지 픽셀 크기, 재생시간과 모드를 제한한다. 현재 로더는 `.petpack` ZIP을 설치하거나 외부 캐릭터를 갱신하지 않는다.
 
@@ -51,6 +54,16 @@
 ### 상태 스냅샷
 
 현재 `AppSnapshot`에는 `Character`와 로컬 카탈로그 tuple, pet/controller 표시, always-on-top, sleeping, pet width, animation enabled/speed, global hotkey, current animation 이름이 들어간다. 애니메이션·트리거 메타데이터는 캐릭터 데이터에서 읽고, 에셋 진단 결과는 관리창의 별도 작업 결과로 표시한다. 스냅샷은 UI 생성과 이벤트 처리 시 갱신한다. 실 펫 `AnimationPlayer` 객체는 UI에 전달하지 않는다.
+
+Stage 02C에서 `controller_visible`은 임시 의도값이 아니라 실제 `controller.isVisible()`을 반영한다. `controller_temporarily_hidden`은 사용자가 컨트롤러를 표시하도록 설정했지만 관리창 사용 때문에 현재 창만 숨긴 상황을 나타낸다. 사용자 의도는 `DesktopPet._controller_user_visible`, 관리창 활성 여부는 `_manager_active`, 종료 가드는 `_shutting_down`이 소유한다. 설정 저장은 사용자 의도만 기록하며 일시 상태를 영속화하지 않는다.
+
+관리창 설정 편집 초안은 `ManagerWindow`가 소유한다. 외부 스냅샷이 들어와도 편집 중 초안을 덮지 않으며, 취소 시 최신 스냅샷으로 다시 채운다. 적용에 실패하면 저장된 값을 보존하고 기존 값 복원을 표시한다.
+
+## Stage 02C 상태/수명 변경
+
+- 컨트롤러는 `expanded_area` 표시 상태와 실제 창 크기를 `set_expanded()` 안에서 함께 결정한다. resize 및 작업 영역 보정은 이동 시에만 적용하고, 확장 중에는 위치 튐을 방지한다. 화면 오른쪽 공간이 부족할 때 현재 오른쪽 가장자리를 기준으로 왼쪽으로 펼친다.
+- 컨트롤러 툴팁은 Qt의 실제 `QToolTip`을 사용하고, 버튼/슬라이더에 동적 설명을 보낸다. leave/hide/click/상태전환 시 `QToolTip.hideText()`를 호출한다. 별도 상시 창이나 포커스를 받는 팝업은 추가하지 않았다.
+- 미리보기 `AnimationPlayer`는 관리창이 소유하고 실제 펫 플레이어와 분리한다. 페이지 이동과 창 종료에서 타이머를 정지하고 player를 해제한다.
 
 ## 현재 렌더러 경계와 미래 방향
 

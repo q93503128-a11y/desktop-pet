@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QKeySequence
 
@@ -44,6 +45,16 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                 try:
                     runtime.open_manager("overview")
                     self.assertTrue(runtime.manager.isVisible())
+                    self.assertFalse(runtime.controller.isVisible())
+                    self.assertFalse(runtime.snapshot().controller_visible)
+                    self.assertTrue(runtime.snapshot().controller_temporarily_hidden)
+                    self.assertIn("컨트롤러 잠시 숨김", runtime.manager.overview_status.text())
+                    runtime.manager.setWindowState(Qt.WindowState.WindowMinimized)
+                    QApplication.sendEvent(runtime.manager, QEvent(QEvent.Type.WindowStateChange))
+                    self.assertTrue(runtime.controller.isVisible())
+                    runtime.manager.setWindowState(Qt.WindowState.WindowNoState)
+                    runtime._set_manager_active(True)
+                    self.assertFalse(runtime.controller.isVisible())
                     runtime.manager.topmost_button.click()
                     self.assertFalse(runtime.settings["always_on_top"])
                     self.assertFalse(runtime.snapshot().always_on_top)
@@ -61,6 +72,11 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                     self.assertEqual(runtime.manager.visibility_button.text(), "펫 표시")
                     runtime.set_pet_visible(True)
 
+                    runtime.manager.close()
+                    self.app.processEvents()
+                    self.assertTrue(runtime.controller.isVisible())
+                    self.assertTrue(runtime.snapshot().controller_visible)
+                    self.assertFalse(runtime.snapshot().controller_temporarily_hidden)
                     runtime.controller.set_expanded(True, animate=False)
                     runtime.controller.size_slider.setValue(210)
                     self.assertEqual(runtime.pet.width(), 210)
@@ -72,6 +88,7 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                     self.assertTrue(runtime.snapshot().controller_visible)
 
                     runtime.open_manager("settings")
+                    self.assertFalse(runtime.controller.isVisible())
                     runtime.manager.animation_enabled_edit.setChecked(False)
                     runtime.manager.settings_apply.click()
                     self.assertFalse(runtime.settings["animations_enabled"])
@@ -81,7 +98,7 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                     runtime.manager.settings_apply.click()
                     self.assertTrue(runtime.settings["animations_enabled"])
                     self.assertFalse(runtime.player.is_paused)
-                    self.assertIn("애니메이션 사용", runtime.manager.overview_status.text())
+                    self.assertIn("애니메이션 재생", runtime.manager.overview_status.text())
 
                     runtime.manager.hotkey_edit.setKeySequence(QKeySequence("Ctrl+Alt+O"))
                     runtime.manager.speed_edit.setValue(2.0)
@@ -100,6 +117,30 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                     persisted = SettingsStore(path).load()
                     self.assertEqual(persisted["animation_speed"], 1.75)
                     self.assertEqual(persisted["character_id"], runtime.character.id)
+                finally:
+                    runtime.shutdown()
+                    self.app.processEvents()
+
+    def test_manager_temporary_hide_never_rewrites_controller_user_preference(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="desktoppet-controller-visibility-") as temp:
+            path = Path(temp) / "settings.json"
+            server_name = "DesktopPetTest-" + uuid.uuid4().hex
+            with patch.object(app_module, "SettingsStore", lambda: SettingsStore(path)), \
+                 patch.object(app_module, "GlobalHotkey", _Hotkey), \
+                 patch.object(app_module, "instance_server_name", lambda: server_name):
+                runtime = app_module.DesktopPet(self.app)
+                try:
+                    runtime.toggle_controller_visibility()
+                    self.assertFalse(runtime.snapshot().controller_visible)
+                    self.assertFalse(runtime.controller.isVisible())
+                    runtime.open_manager("overview")
+                    self.assertFalse(runtime.controller.isVisible())
+                    self.assertFalse(runtime.snapshot().controller_temporarily_hidden)
+                    runtime.manager.close()
+                    self.app.processEvents()
+                    self.assertFalse(runtime.controller.isVisible())
+                    runtime._save_settings()
+                    self.assertFalse(SettingsStore(path).load()["controller_visible"])
                 finally:
                     runtime.shutdown()
                     self.app.processEvents()

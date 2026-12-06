@@ -20,3 +20,4 @@ class AppSnapshot:
     animation_speed: float
     global_hotkey: str
     current_animation: str
+    controller_temporarily_hidden: bool = False

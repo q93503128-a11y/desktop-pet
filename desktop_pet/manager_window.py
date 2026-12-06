@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, Signal
-from PySide6.QtGui import QCloseEvent, QImage, QKeySequence, QPixmap, QImageReader
+from PySide6.QtCore import QEvent, QObject, QRunnable, QRectF, QSize, QThreadPool, QTimer, Qt, Signal
+from PySide6.QtGui import QCloseEvent, QColor, QIcon, QImage, QKeySequence, QPainter, QPixmap, QImageReader
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QListWidget, QListWidgetItem, QMainWindow, QPushButton, QScrollArea,
-    QStackedWidget, QVBoxLayout, QWidget, QKeySequenceEdit,
+    QLabel, QListView, QListWidget, QListWidgetItem, QMainWindow, QPushButton, QScrollArea,
+    QStackedWidget, QVBoxLayout, QWidget, QKeySequenceEdit, QSizePolicy,
 )
 
 from .animation import AnimationPlayer
-from .character import Character, CharacterError, MAX_IMAGE_PIXELS
+from .character import Character, CharacterError, MAX_IMAGE_PIXELS, load_image
 from .state import AppSnapshot
 from .ui_theme import APP_STYLESHEET, icon
 
@@ -37,6 +37,62 @@ class AspectImageLabel(QLabel):
         self.setPixmap(QPixmap.fromImage(self._image).scaled(
             self.contentsRect().size(), Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation))
+
+
+class SoftSwitch(QCheckBox):
+    """A keyboard-accessible checkbox painted as a compact soft-glass switch."""
+
+    def __init__(self, text: str, parent=None) -> None:
+        super().__init__(text, parent)
+        self.setMinimumHeight(34)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    def sizeHint(self) -> QSize:
+        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 54, 36)
+
+    def enterEvent(self, event) -> None:
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        enabled = self.isEnabled()
+        checked = self.isChecked()
+        hovered = self.underMouse() and enabled
+        track = QColor("#806AA9" if checked else "#E9E5ED")
+        knob = QColor("#FFFFFF")
+        text = QColor("#514A62")
+        if hovered:
+            track = QColor("#725C9B" if checked else "#DDD5E8")
+        if self.isDown() and enabled:
+            track = QColor("#624B89" if checked else "#CEC2DC")
+        if not enabled:
+            track = QColor("#DDD9E2")
+            knob = QColor("#F6F4F8")
+            text = QColor("#8A8493")
+        track_rect = QRectF(0, (self.height() - 22) / 2, 40, 22)
+        painter.setPen(QColor("#B8A9CC") if checked and enabled else QColor("#CEC8D5"))
+        if not enabled:
+            painter.setPen(QColor("#D4D0D9"))
+        painter.setBrush(track)
+        painter.drawRoundedRect(track_rect, 11, 11)
+        knob_x = track_rect.left() + (29 if checked else 11)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(knob)
+        painter.drawEllipse(QRectF(knob_x - 8, track_rect.center().y() - 8, 16, 16))
+        painter.setPen(text)
+        painter.drawText(self.rect().adjusted(52, 0, -2, 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self.text())
+        if self.hasFocus():
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QColor("#9A86C3"))
+            painter.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -2, -2), 7, 7)
+        painter.end()
 
 
 class _AuditSignals(QObject):
@@ -72,6 +128,7 @@ class _AssetAudit(QRunnable):
 
 
 class ManagerWindow(QMainWindow):
+    activeStateChanged = Signal(bool)
     petVisibilityRequested = Signal(bool)
     sleepRequested = Signal()
     sizeRequested = Signal(int)
@@ -94,16 +151,19 @@ class ManagerWindow(QMainWindow):
         super().__init__(parent)
         self.setObjectName("ManagerWindow")
         self.setWindowTitle("DesktopPet · 관리")
-        self.setMinimumSize(930, 620)
+        self.setMinimumSize(880, 580)
         self.resize(1120, 760)
         self.setStyleSheet(APP_STYLESHEET)
         self._snapshot = snapshot
         self._character_id = ""
         self._page = "overview"
+        self._library_cards: list[QWidget] = []
+        self._library_columns = 0
         self._animation_name: str | None = None
         self._preview_player: AnimationPlayer | None = None
         self._audit_task: _AssetAudit | None = None
         self._settings_dirty = False
+        self._settings_external_change = False
 
         center = QWidget(self)
         center.setObjectName("ManagerContent")
@@ -135,12 +195,27 @@ class ManagerWindow(QMainWindow):
         self.apply_snapshot(snapshot, reset_settings=True)
         self.open_page("overview")
 
+    def event(self, event) -> bool:
+        handled = super().event(event)
+        if event.type() == QEvent.Type.WindowActivate:
+            self.activeStateChanged.emit(True)
+        elif event.type() == QEvent.Type.WindowDeactivate:
+            self.activeStateChanged.emit(False)
+        elif event.type() == QEvent.Type.WindowStateChange and self.isMinimized():
+            self.activeStateChanged.emit(False)
+        return handled
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "character_grid"):
+            QTimer.singleShot(0, self._relayout_library)
+
     def _sidebar(self) -> QWidget:
         panel = QFrame()
         panel.setObjectName("ManagerCard")
         panel.setProperty("role", "card")
         panel.setStyleSheet(
-            "QFrame#ManagerCard { background-color: rgba(255,255,255,236); border: 1px solid #E8E3EE; border-radius: 20px; }"
+            "QFrame#ManagerCard { background-color: #FFFEFF; border: 1px solid #DED7E7; border-radius: 20px; }"
         )
         panel.setFixedWidth(218)
         layout = QVBoxLayout(panel)
@@ -157,26 +232,30 @@ class ManagerWindow(QMainWindow):
         brand.addStretch(1)
         layout.addLayout(brand)
         caption = QLabel("SOFT COMPANION")
-        caption.setStyleSheet("color:#A49AAE;font-size:9px;font-weight:700;letter-spacing:1px;margin:4px")
+        caption.setStyleSheet("color:#827C8F;font-size:9px;font-weight:700;letter-spacing:1px;margin:4px")
         layout.addWidget(caption)
         self.nav: dict[str, QPushButton] = {}
+        self._nav_icons: dict[str, str] = {}
         items = (("overview", "동반자", "sparkles"), ("pets", "캐릭터", "grid-2x2"),
                  ("animations", "애니메이션", "activity"), ("behavior", "상황별 행동", "mouse-pointer-click"),
                  ("settings", "설정", "settings-2"))
         for key, label, glyph in items:
             button = QPushButton(icon(glyph, "#766E82", 18), label)
+            button.setIconSize(QSize(18, 18))
             button.setCheckable(True)
             button.setProperty("role", "quiet")
             button.setAccessibleName(label)
+            button.setToolTip(label)
             button.clicked.connect(lambda _=False, page=key: self.open_page(page))
             layout.addWidget(button)
             self.nav[key] = button
+            self._nav_icons[key] = glyph
         layout.addStretch(1)
         note = QFrame()
         note.setObjectName("SidebarSoftCard")
         note.setProperty("role", "softCard")
         note.setStyleSheet(
-            "QFrame#SidebarSoftCard { background-color: #F4F1F8; border: 1px solid #E8E3EE; border-radius: 16px; }"
+            "QFrame#SidebarSoftCard { background-color: #F1EDF5; border: 1px solid #DCD4E5; border-radius: 16px; }"
         )
         note_layout = QVBoxLayout(note)
         note_layout.setContentsMargins(12, 10, 12, 10)
@@ -290,7 +369,7 @@ class ManagerWindow(QMainWindow):
         self.visibility_button.clicked.connect(lambda: self.petVisibilityRequested.emit(not self._snapshot.pet_visible))
         self.sleep_button = self._button("잠자기", "moon")
         self.sleep_button.clicked.connect(self.sleepRequested.emit)
-        self.topmost_button = self._button("항상 위", "app-window")
+        self.topmost_button = self._button("항상 위 켜기", "app-window")
         self.topmost_button.setCheckable(True)
         self.topmost_button.clicked.connect(
             lambda checked=False: self.alwaysOnTopRequested.emit(bool(checked))
@@ -318,6 +397,7 @@ class ManagerWindow(QMainWindow):
         self.character_grid = QGridLayout()
         self.character_grid.setHorizontalSpacing(12)
         self.character_grid.setVerticalSpacing(12)
+        self.character_grid.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         body.addLayout(self.character_grid)
         page.addWidget(card)
         package, package_body = self._card()
@@ -353,26 +433,31 @@ class ManagerWindow(QMainWindow):
             item = self.character_grid.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
+        self._library_cards.clear()
         chars = self._snapshot.characters
         self.library_count.setText(f"{len(chars)}개")
-        for i, character in enumerate(chars):
+        for character in chars:
             card, body = self._card((13, 13, 13, 13))
+            card.setMinimumWidth(220)
+            card.setMaximumWidth(340)
             if character.id == self._snapshot.character.id:
                 card.setObjectName("SelectedCharacterCard")
                 card.setStyleSheet(
-                    "QFrame#SelectedCharacterCard { background-color:#FBF9FE; border:1px solid #CFC1E4; border-radius:18px; }"
+                    "QFrame#SelectedCharacterCard { background-color:#FBF9FE; border:1px solid #BFAED8; border-radius:18px; }"
                 )
             preview = AspectImageLabel()
-            preview.setFixedHeight(156)
-            preview.setMinimumWidth(210)
+            preview.setFixedHeight(126)
             preview.set_image(self._character_image(character))
             body.addWidget(preview)
             name = QLabel(character.name)
             name.setStyleSheet("font-size:15px;font-weight:650")
+            name.setWordWrap(True)
+            name.setToolTip(character.name)
             body.addWidget(name)
             info = QLabel(f"{character.author or '제작자 미표시'} · v{character.version}")
             info.setProperty("role", "muted")
             info.setStyleSheet("font-size:11px")
+            info.setWordWrap(True)
             body.addWidget(info)
             desc = QLabel(character.description or "설명이 없습니다.")
             desc.setProperty("role", "muted")
@@ -384,9 +469,26 @@ class ManagerWindow(QMainWindow):
             button.setEnabled(character.id != self._snapshot.character.id)
             button.clicked.connect(lambda _=False, cid=character.id: self.characterRequested.emit(cid))
             body.addWidget(button)
-            self.character_grid.addWidget(card, i // 2, i % 2)
-        self.character_grid.setColumnStretch(0, 1)
-        self.character_grid.setColumnStretch(1, 1)
+            self._library_cards.append(card)
+        self._relayout_library()
+
+    def _relayout_library(self) -> None:
+        if not hasattr(self, "character_grid"):
+            return
+        while self.character_grid.count():
+            self.character_grid.takeAt(0)
+        if not self._library_cards:
+            return
+        parent = self.character_grid.parentWidget()
+        margins = self.character_grid.contentsMargins()
+        width = max(1, parent.contentsRect().width() - margins.left() - margins.right()) if parent else 1
+        spacing = max(8, self.character_grid.horizontalSpacing())
+        columns = max(1, min(3, (width + spacing) // (220 + spacing)))
+        card_width = min(340, max(220, (width - spacing * (columns - 1)) // columns))
+        self._library_columns = columns
+        for index, card in enumerate(self._library_cards):
+            card.setFixedWidth(card_width)
+            self.character_grid.addWidget(card, index // columns, index % columns)
 
     def _animations(self, page: QVBoxLayout) -> None:
         row = QHBoxLayout()
@@ -404,8 +506,8 @@ class ManagerWindow(QMainWindow):
         self.animation_title.setStyleSheet("font-size:16px;font-weight:650")
         body.addWidget(self.animation_title)
         self.animation_preview = AspectImageLabel()
-        self.animation_preview.setMinimumHeight(210)
-        self.animation_preview.setMaximumHeight(280)
+        self.animation_preview.setMinimumHeight(180)
+        self.animation_preview.setMaximumHeight(230)
         body.addWidget(self.animation_preview, 2)
         controls = QHBoxLayout()
         self.preview_play_button = self._button("미리보기 재생", "play", True)
@@ -421,7 +523,18 @@ class ManagerWindow(QMainWindow):
         self.animation_meta.setStyleSheet("color:#625E70;font-size:12px")
         body.addWidget(self.animation_meta)
         self.frame_list = QListWidget()
-        self.frame_list.setMaximumHeight(150)
+        self.frame_list.setAccessibleName("애니메이션 프레임 미리보기")
+        self.frame_list.setViewMode(QListView.ViewMode.IconMode)
+        self.frame_list.setFlow(QListView.Flow.LeftToRight)
+        self.frame_list.setWrapping(False)
+        self.frame_list.setMovement(QListView.Movement.Static)
+        self.frame_list.setResizeMode(QListView.ResizeMode.Adjust)
+        self.frame_list.setIconSize(QSize(56, 56))
+        self.frame_list.setGridSize(QSize(100, 110))
+        self.frame_list.setSpacing(4)
+        self.frame_list.setFixedHeight(124)
+        self.frame_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.frame_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         body.addWidget(self.frame_list)
         self.audit_button = self._button("현재 캐릭터 에셋 검사", "shield-check")
         self.audit_button.clicked.connect(self._audit_assets)
@@ -443,7 +556,20 @@ class ManagerWindow(QMainWindow):
         self.animation_title.setText(name)
         self.frame_list.clear()
         for i, frame in enumerate(clip.frames, 1):
-            self.frame_list.addItem(f"{i:02d}   {frame.path.name}   ·   {frame.duration_ms} ms")
+            thumbnail = QPixmap()
+            try:
+                image = load_image(str(frame.path))
+                if not image.isNull():
+                    thumbnail = QPixmap.fromImage(image).scaled(
+                        QSize(56, 56), Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    )
+            except CharacterError:
+                pass
+            item = QListWidgetItem(QIcon(thumbnail) if not thumbnail.isNull() else QIcon(), f"{i:02d} · {frame.duration_ms} ms")
+            item.setData(Qt.ItemDataRole.UserRole, i - 1)
+            item.setToolTip(f"프레임 {i} · {frame.path.name} · {frame.duration_ms} ms")
+            self.frame_list.addItem(item)
         mode = {"loop": "반복", "once": "1회", "ping_pong": "왕복"}.get(clip.mode, clip.mode)
         self.animation_meta.setText(f"재생 방식  {mode}    ·    프레임 {len(clip.frames)}개    ·    합계 {sum(x.duration_ms for x in clip.frames):,} ms")
         if self._preview_player:
@@ -451,10 +577,15 @@ class ManagerWindow(QMainWindow):
             self._preview_player.deleteLater()
         self._preview_player = AnimationPlayer(self._snapshot.character, self)
         self._preview_player.frameChanged.connect(self.animation_preview.set_image)
+        self._preview_player.frameIndexChanged.connect(self._select_preview_frame)
         self._preview_player.finished.connect(self._preview_finished)
         self._preview_player.play(name, force=True)
         self._preview_player.pause()
         self._set_preview_playing(False)
+
+    def _select_preview_frame(self, index: int) -> None:
+        if 0 <= index < self.frame_list.count():
+            self.frame_list.setCurrentRow(index)
 
     def _reload_animations(self) -> None:
         self.animation_list.blockSignals(True)
@@ -521,42 +652,74 @@ class ManagerWindow(QMainWindow):
 
     def _behavior(self, page: QVBoxLayout) -> None:
         card, body = self._card()
-        body.addWidget(self._heading("현재 트리거 연결", "manifest에 선언된 애니메이션과 현재 입력 경로를 함께 표시합니다."))
+        body.addWidget(self._heading("펫의 반응", "현재 사용할 수 있는 반응을 확인합니다."))
         self.trigger_list = QListWidget()
-        self.trigger_list.setMinimumHeight(260)
+        self.trigger_list.setObjectName("behaviorList")
+        self.trigger_list.setMinimumHeight(390)
+        self.trigger_list.setMaximumHeight(420)
+        self.trigger_list.setAlternatingRowColors(False)
+        self.trigger_list.setSpacing(4)
+        self.trigger_list.setStyleSheet(
+            "QListWidget#behaviorList { background:transparent; border:0; outline:none; }"
+            "QListWidget#behaviorList::item { color:#39364A; background:#FFFEFF; "
+            "border:1px solid #E4DEEB; border-radius:11px; padding:7px 11px; margin:2px 4px; }"
+            "QListWidget#behaviorList::item:hover { background:#FBF8FE; border-color:#D4C8E4; }"
+        )
         body.addWidget(self.trigger_list)
         page.addWidget(card)
-        future, future_body = self._card()
-        future_body.addWidget(self._heading("행동 편집", "행동 스케줄러가 준비되면 연결됩니다."))
-        note = QLabel("현재는 트리거 매핑을 읽기 전용으로 확인할 수 있습니다. 규칙 추가와 실행 순서 변경은 아직 지원하지 않습니다.")
-        note.setWordWrap(True)
-        note.setProperty("role", "muted")
-        future_body.addWidget(note)
-        actions = QHBoxLayout()
-        for text, tip in (("랜덤·확률 행동", "Stage 03 행동 스케줄러가 필요합니다"),
-                          ("프로그램·키 반응", "이벤트 감지와 개인정보 보호 경계가 필요합니다"),
-                          ("행동 체인·우선순위", "Stage 03 행동 스케줄러가 필요합니다")):
-            button = self._button(text)
-            button.setEnabled(False)
-            button.setToolTip(tip)
-            actions.addWidget(button)
-        future_body.addLayout(actions)
+        future, future_body = self._card((16, 12, 16, 12))
+        future_body.addWidget(self._heading("추가 반응", "새 자동 행동은 아직 설정할 수 없습니다."))
+        self.behavior_note = QLabel("현재 캐릭터에 연결된 반응은 위 목록에서 확인할 수 있습니다.")
+        self.behavior_note.setWordWrap(True)
+        self.behavior_note.setProperty("role", "muted")
+        future_body.addWidget(self.behavior_note)
         page.addWidget(future)
 
     def _reload_triggers(self) -> None:
         self.trigger_list.clear()
-        labels = {"mouse_enter": "포인터 진입", "mouse_leave": "포인터 이탈", "drag": "펫 드래그/크기 조절",
-                  "click": "펫 클릭", "sleep": "수면 요청", "wake": "깨우기 요청"}
-        cond = {"character_id": "캐릭터 ID", "pet_visible": "펫 표시", "controller_visible": "컨트롤러 표시",
-                "cursor_over": "포인터가 펫 위", "is_sleeping": "수면 중", "always_on_top": "항상 위"}
+        labels = {
+            "mouse_enter": "포인터가 펫 위에 놓이면",
+            "mouse_leave": "포인터가 펫에서 벗어나면",
+            "drag": "펫을 움직이면",
+            "click": "펫을 클릭하면",
+            "sleep": "잠자기로 전환하면",
+            "wake": "깨우면",
+        }
+        animations = {"idle": "평상시", "hover": "호버", "drag": "이동", "click": "클릭 반응", "sleep": "수면"}
+        condition_labels = {
+            "pet_visible": "펫이 표시 중",
+            "controller_visible": "컨트롤러가 표시 중",
+            "cursor_over": "포인터가 펫 위",
+            "is_sleeping": "수면 중",
+            "always_on_top": "항상 위 켜짐",
+            "character_id": "현재 캐릭터",
+        }
+        supported_events = set(labels)
+        supported_conditions = set(condition_labels)
         if not self._snapshot.character.triggers:
-            self.trigger_list.addItem("등록된 트리거가 없습니다.")
+            self.trigger_list.addItem("현재 연결된 반응이 없습니다.")
             return
         for event, trigger in self._snapshot.character.triggers.items():
-            source = "실행 경로 연결" if event in labels else "현재 입력 경로 없음"
-            when = ", ".join(f"{cond.get(k,k)} = {v}" for k,v in trigger.when.items()) or "추가 조건 없음"
+            animation = animations.get(trigger.animation, trigger.animation)
+            connected = (
+                event in supported_events
+                and trigger.animation in self._snapshot.character.animations
+                and all(key in supported_conditions for key in trigger.when)
+            )
+            details = []
+            for key, value in trigger.when.items():
+                condition = condition_labels.get(key)
+                if condition is None:
+                    continue
+                if key in {"pet_visible", "controller_visible", "cursor_over", "is_sleeping", "always_on_top"}:
+                    condition = condition if value else condition.replace("표시 중", "숨김").replace("위 켜짐", "위 꺼짐").replace("수면 중", "깨어 있음").replace("펫 위", "펫 밖")
+                details.append(condition)
+            detail = " · ".join(details)
+            status = "자동으로 반응" if connected else "현재 자동으로 작동하지 않음"
+            suffix = f" · {detail}" if detail else ""
             self.trigger_list.addItem(QListWidgetItem(
-                f"{labels.get(event,event)}  →  {trigger.animation}\n{source} · 우선순위 {trigger.priority} · {when}"))
+                f"{labels.get(event, event)}  →  {animation}\n{status}{suffix}"
+            ))
 
     def _settings(self, page: QVBoxLayout) -> None:
         card, body = self._card()
@@ -566,6 +729,9 @@ class ManagerWindow(QMainWindow):
         form.setVerticalSpacing(15)
         self.hotkey_edit = QKeySequenceEdit()
         self.hotkey_edit.setMaximumSequenceLength(1)
+        self.hotkey_edit.setMinimumWidth(240)
+        self.hotkey_edit.setMaximumWidth(300)
+        self.hotkey_edit.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.hotkey_edit.setAccessibleName("펫 표시 전역 단축키")
         self.hotkey_edit.setToolTip("점유된 단축키 조합은 등록되지 않습니다")
         form.addRow("표시 단축키", self.hotkey_edit)
@@ -575,22 +741,24 @@ class ManagerWindow(QMainWindow):
         self.speed_edit.setSingleStep(0.25)
         self.speed_edit.setSuffix("×")
         self.speed_edit.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.speed_edit.setFixedWidth(150)
         form.addRow("애니메이션 속도", self.speed_edit)
-        self.animation_enabled_edit = QCheckBox("캐릭터 애니메이션 재생")
+        self.animation_enabled_edit = SoftSwitch("캐릭터 애니메이션 재생")
         form.addRow("재생", self.animation_enabled_edit)
-        self.topmost_edit = QCheckBox("다른 일반 창 위에 펫 표시")
+        self.topmost_edit = SoftSwitch("다른 일반 창 위에 펫 표시")
         form.addRow("창 표시", self.topmost_edit)
         body.addLayout(form)
-        note = QLabel("키 입력 문장은 수집하지 않습니다. 단축키 조합만 등록합니다.")
+        note = QLabel("기본 설정은 항상 위 켜짐입니다. 이미 저장된 사용자의 선택은 유지됩니다.\n키 입력 문장은 수집하지 않고 단축키 조합만 등록합니다.")
         note.setProperty("role", "muted")
+        note.setWordWrap(True)
         body.addWidget(note)
         page.addWidget(card)
         future, future_body = self._card()
         future_body.addWidget(self._heading("후속 설정", "실제 기능이 연결되기 전까지 변경할 수 없습니다."))
-        self.autostart_edit = QCheckBox("Windows 로그인 시 자동 실행")
+        self.autostart_edit = SoftSwitch("Windows 로그인 시 자동 실행")
         self.autostart_edit.setEnabled(False)
         self.autostart_edit.setToolTip("후속 배포 단계에서 구현합니다")
-        self.idle_edit = QCheckBox("컴퓨터 유휴 상태에 반응")
+        self.idle_edit = SoftSwitch("컴퓨터 유휴 상태에 반응")
         self.idle_edit.setEnabled(False)
         self.idle_edit.setToolTip("행동 엔진 단계에서 구현합니다")
         future_body.addWidget(self.autostart_edit)
@@ -614,7 +782,11 @@ class ManagerWindow(QMainWindow):
 
     def _mark_dirty(self) -> None:
         self._settings_dirty = True
-        self.settings_feedback.setText("적용 전 변경 사항")
+        if self._settings_external_change:
+            self.settings_feedback.setStyleSheet("color:#8A6B37;font-size:11px")
+            self.settings_feedback.setText("이 창 밖에서 설정이 바뀌었습니다. 적용하면 이 입력값을 적용하고, 취소하면 최신 설정을 불러옵니다.")
+        else:
+            self.settings_feedback.setText("적용 전 변경 사항")
 
     def _apply_settings(self) -> None:
         self.settingsApplyRequested.emit({
@@ -631,6 +803,7 @@ class ManagerWindow(QMainWindow):
         self.topmost_edit.setChecked(self._snapshot.always_on_top)
         self.settings_feedback.clear()
         self._settings_dirty = False
+        self._settings_external_change = False
 
     def _reset_settings_draft(self) -> None:
         self._load_settings()
@@ -638,6 +811,22 @@ class ManagerWindow(QMainWindow):
 
     def apply_snapshot(self, snapshot: AppSnapshot, reset_settings: bool = False) -> None:
         previous = self._character_id
+        previous_settings = (
+            self._snapshot.global_hotkey,
+            self._snapshot.animation_speed,
+            self._snapshot.animations_enabled,
+            self._snapshot.always_on_top,
+        )
+        incoming_settings = (
+            snapshot.global_hotkey,
+            snapshot.animation_speed,
+            snapshot.animations_enabled,
+            snapshot.always_on_top,
+        )
+        if self._settings_dirty and not reset_settings and previous_settings != incoming_settings:
+            self._settings_external_change = True
+            self.settings_feedback.setStyleSheet("color:#8A6B37;font-size:11px")
+            self.settings_feedback.setText("이 창 밖에서 설정이 바뀌었습니다. 적용하면 이 입력값을 적용하고, 취소하면 최신 설정을 불러옵니다.")
         self._snapshot = snapshot
         self._character_id = snapshot.character.id
         self.hero_name.setText(snapshot.character.name)
@@ -653,11 +842,18 @@ class ManagerWindow(QMainWindow):
         self.sleep_button.setEnabled(can_sleep)
         self.sleep_button.setToolTip("수면 전환" if can_sleep else "이 캐릭터는 수면을 지원하지 않습니다")
         self.topmost_button.setChecked(snapshot.always_on_top)
+        self.topmost_button.setText("항상 위 켜짐" if snapshot.always_on_top else "항상 위 꺼짐")
+        self.topmost_button.setToolTip("펫을 다른 일반 창 위에 표시합니다" if snapshot.always_on_top else "다른 창 위에 펫을 표시합니다")
+        controller_state = (
+            "관리창 사용 중 · 컨트롤러 잠시 숨김"
+            if snapshot.controller_temporarily_hidden
+            else "컨트롤러 표시" if snapshot.controller_visible else "컨트롤러 숨김"
+        )
         self.overview_status.setText(
-            f"{snapshot.character.name} · {snapshot.current_animation or '애니메이션 대기'}\n"
-            f"펫 {'표시' if snapshot.pet_visible else '숨김'} · 컨트롤러 {'표시' if snapshot.controller_visible else '숨김'} · "
+            f"움직임 · {self._animation_label(snapshot.current_animation)}\n"
+            f"펫 {'표시' if snapshot.pet_visible else '숨김'} · {controller_state}\n"
             f"항상 위 {'켜짐' if snapshot.always_on_top else '꺼짐'} · "
-            f"애니메이션 {'사용' if snapshot.animations_enabled else '중지'} · 재생 속도 {snapshot.animation_speed:.2f}×")
+            f"애니메이션 {'재생' if snapshot.animations_enabled else '중지'} · 속도 {snapshot.animation_speed:.2f}×")
         if previous != snapshot.character.id:
             self._reload_library()
             self._reload_animations()
@@ -666,6 +862,11 @@ class ManagerWindow(QMainWindow):
             self._reload_library()
         if reset_settings or not self._settings_dirty:
             self._load_settings()
+
+    @staticmethod
+    def _animation_label(name: str) -> str:
+        labels = {"idle": "평상시", "hover": "호버", "drag": "이동", "click": "클릭 반응", "sleep": "수면"}
+        return labels.get(name, name or "대기 중")
 
     def open_page(self, page: str) -> None:
         if page not in self.PAGES:
@@ -680,6 +881,7 @@ class ManagerWindow(QMainWindow):
         self.subtitle.setText(subtitle)
         for key, button in self.nav.items():
             button.setChecked(key == page)
+            button.setIcon(icon(self._nav_icons[key], "#624B89" if key == page else "#756E80", 18))
         if page == "animations" and not self.animation_list.count():
             self._reload_animations()
 
@@ -709,4 +911,5 @@ class ManagerWindow(QMainWindow):
         if self._page == "animations":
             self._set_preview_playing(False)
         self.hide()
+        self.activeStateChanged.emit(False)
         event.ignore()

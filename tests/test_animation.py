@@ -50,6 +50,17 @@ class AnimationPlayerTests(unittest.TestCase):
         self.assertFalse(player.is_paused)
         player._timer.stop()
 
+    def test_public_frame_index_tracks_playback(self) -> None:
+        player = AnimationPlayer(self.character)
+        indices: list[int] = []
+        player.frameIndexChanged.connect(indices.append)
+        player.play("sleep", force=True)
+        player._timer.stop()
+        player._advance()
+        player._timer.stop()
+        self.assertEqual(indices[:2], [0, 1])
+        self.assertEqual(player.current_frame_index, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

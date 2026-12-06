@@ -42,7 +42,7 @@ COLORS = {
     "surface_lilac": "#F0EBF8",
     "ink": "#39364A",
     "ink_soft": "#625E70",
-    "muted": "#827C8F",
+    "muted": "#756E80",
     "faint": "#AAA4B4",
     "line": "#E8E3EE",
     "lilac": "#9A86C3",
@@ -74,9 +74,9 @@ APP_STYLESHEET = """
 QWidget { font-family: "Malgun Gothic"; }
 QWidget#ManagerWindow, QWidget#ManagerContent, QDialog#ManagerWindow { background-color: #F7F5FA; color: #39364A; }
 QLabel { color: #39364A; }
-QLabel[role="muted"] { color: #827C8F; }
-QFrame[role="card"] { background-color: rgba(255,255,255,236); border: 1px solid #E8E3EE; border-radius: 20px; }
-QFrame[role="softCard"] { background-color: #F4F1F8; border: 1px solid #E8E3EE; border-radius: 16px; }
+QLabel[role="muted"] { color: #756E80; }
+QFrame[role="card"] { background-color: #FFFEFF; border: 1px solid #DED7E7; border-radius: 20px; }
+QFrame[role="softCard"] { background-color: #F1EDF5; border: 1px solid #DCD4E5; border-radius: 16px; }
 QPushButton, QToolButton { color: #514A62; background-color: #FFFFFF; border: 1px solid #E4DEEB; border-radius: 13px; padding: 9px 13px; min-height: 20px; }
 QPushButton:hover, QToolButton:hover { background-color: #F3EFF9; border-color: #D8CDE9; }
 QPushButton:pressed, QToolButton:pressed { background-color: #E8E0F2; }
@@ -86,8 +86,9 @@ QPushButton:disabled, QToolButton:disabled { color: #9C96A5; background-color: #
 QPushButton[role="primary"] { color: white; background-color: #806AA9; border-color: #806AA9; font-weight: 600; }
 QPushButton[role="primary"]:hover { background-color: #725C9B; border-color: #725C9B; }
 QPushButton[role="primary"]:disabled { color: #9C96A5; background-color: #F4F2F6; border-color: #E9E6ED; }
-QPushButton[role="quiet"] { background-color: transparent; border-color: transparent; }
-QPushButton[role="quiet"]:checked { color: #6D588F; background-color: #F0EBF8; border-color: #F0EBF8; }
+QPushButton[role="quiet"] { color: #625E70; background-color: transparent; border-color: transparent; text-align: left; padding-left: 14px; padding-right: 8px; min-height: 40px; }
+QPushButton[role="quiet"]:hover { color: #514A62; background-color: #F4F0F8; border-color: #E8E0F0; }
+QPushButton[role="quiet"]:checked { color: #624B89; background-color: #ECE5F4; border-color: #DDD2EB; }
 QPushButton[role="danger"] { color: #A95E6D; background-color: #FBF1F3; border-color: #F1DCE1; }
 QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox, QKeySequenceEdit, QTableWidget, QListWidget {
   color: #39364A; background-color: #FFFFFF; border: 1px solid #E5DFEB; border-radius: 11px; padding: 8px 10px; selection-background-color: #EAE2F5;

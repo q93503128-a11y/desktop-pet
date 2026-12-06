@@ -8,6 +8,13 @@ from desktop_pet.config import DEFAULTS, SettingsStore
 
 
 class SettingsTests(unittest.TestCase):
+    def test_always_on_top_defaults_true_but_preserves_explicit_choice(self) -> None:
+        self.assertTrue(DEFAULTS["always_on_top"])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            path.write_text('{"always_on_top": false}', encoding="utf-8")
+            self.assertFalse(SettingsStore(path).load()["always_on_top"])
+
     def test_atomic_round_trip_and_bounds(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             store = SettingsStore(Path(temp) / "settings.json")

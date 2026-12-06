@@ -1,10 +1,10 @@
 # DesktopPet 품질 게이트
 
-PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIRED`는 미통과/미검증 상태로 그대로 보고한다. Stage 02B 변경 전 기준은 Python 3.11.2, PySide6 Essentials 6.12.1, `unittest` 21개 통과였다. 변경 후 자동 회귀는 28개 테스트로 확인했다.
+PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIRED`는 미통과/미검증 상태로 그대로 보고한다. Stage 02B 변경 전 기준은 Python 3.11.2, PySide6 Essentials 6.12.1, `unittest` 21개 통과였다. Stage 02B는 28개, Stage 02C는 43개 자동 테스트를 확인했다.
 
 ## 기능/회귀 테스트
 
-| 영역 | 통과 기준 | Stage 02B 확인 방법 |
+| 영역 | 통과 기준 | Stage 02C 확인 방법 |
 | --- | --- | --- |
 | 기존 핵심 테스트 | 기존 animation/character/config/hotkey/window/controller 테스트 유지 | `\.venv\Scripts\python.exe -m unittest discover -s tests -v` |
 | Controller | toggle, size, always-on-top, sleep, manager, hide, quit signal가 정확히 발행되고 visual state가 snapshot과 일치 | Qt offscreen QTest/QSignalSpy |
@@ -16,6 +16,9 @@ PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIR
 | Behavior page | 실제 trigger/source/condition 지원만 현재로 표시, 미래 기능 disabled | 현재 입력 경로 렌더링 및 미래 액션 비활성 자동 테스트 통과 |
 | Exit/resource lifecycle | manager/preview/player/hotkey/tray/server 종료 정리 | fake integration + 격리 시작/종료 |
 | Static/source | compileall, diff check, secret scan, dependency audit 결과 기록 | 아래 Stage 02B 기록 |
+| Controller collapse | 실제 창 크기/가시 버튼/레이아웃이 접힘 상태와 일치, 마지막 입력으로 완료 | 접기/펼치기, 40회 반복/중단, 우측 경계 Qt 테스트 |
+| Controller tooltips | 동적 텍스트 표시, 이탈/클릭/숨김 때 정리, focus 비탈취 | QHelpEvent가 실제 QToolTip 창을 만들고 문구/active window를 검사; 물리 hover는 별도 |
+| Manager/controller | 관리창 사용 중 controller 실제 창만 일시 숨김, 사용자 설정 불변·복원 | Qt 활성/비활성/최소화 이벤트와 통합 시나리오 자동 테스트 |
 
 ## 창·호환성 검증
 
@@ -27,7 +30,7 @@ PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIR
 | 투명 픽셀 click-through와 캐릭터 hit-test | 실제 input hit-test가 필요; offscreen capture만으로 PASS 금지 |
 | 100/125/150% DPI, 모니터 add/remove, negative-coordinate monitor | 해당 실제 설정을 확인하지 않으면 NOT_TESTED |
 | exclusive fullscreen / secure desktop / anti-cheat | 보장하지 않는다. 일반 오버레이 지원과 구분 |
-| CPU/RAM | 상태, 샘플 주기, 프로세스 수, 전체/논리 CPU 계산법, 평균/최대 RSS/private bytes를 따로 기록 |
+| CPU/RAM | 상태, 샘플 주기, 프로세스 수, 전체/논리 CPU 계산법, 평균/최대 Working Set/Private Bytes를 따로 기록 |
 
 ## 데이터/보안
 
@@ -55,3 +58,26 @@ PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIR
 | 실제 Windows 창/입력/트레이/전역 단축키 | USER_VERIFICATION_REQUIRED | Computer Use는 사용하지 않음. 실제 마우스·키보드·데스크톱 전환 테스트 미실행 |
 | DPI/다중 모니터/전체 화면/게임·안티치트 | NOT_TESTED | 현재 데스크톱 구성 변경 없이 확인하지 않음 |
 | CPU/RAM | NOT_TESTED | 오프스크린 테스트를 실사용 성능 측정으로 간주하지 않음 |
+
+## Stage 02C 검증 기록
+
+| 항목 | 결과 | 증거/제약 |
+| --- | --- | --- |
+| 자동 회귀 | PASS | Windows Python 3.11.2, 프로젝트 `.venv`; `python -m unittest discover -s tests -v`; 43/43 |
+| 컴파일 | PASS | `python -m compileall -q desktop_pet scripts` |
+| 컨트롤러 크기 전환 | PASS (Qt 자동) | 레이아웃 invalidate/activate 후 실제 `sizeHint`; 접힘 폭 163px, 펼침 481px offscreen, 연속 40회 및 중단 시 마지막 상태/버튼 가시성 일치 |
+| 툴팁 | PASS (Qt 자동) | `QHelpEvent`가 실제 `qtooltip_label`을 표시하고 동적 문구를 검증; `activeWindow` 유지, 클릭 시 닫힘. 물리 hover 지연/이탈/화면 경계는 USER_VERIFICATION_REQUIRED |
+| 관리창/컨트롤러 상태 | PASS (Qt 자동) | 사용자 표시 의도와 `isVisible()`/일시 숨김 snapshot 구분, 관리창 닫기·최소화·비활성 복원 및 원래 숨김 보존 테스트 |
+| Windows HWND | PASS (격리 런타임) | 임시 APPDATA로 Qt 앱 실행. Win32에서 펫의 `WS_EX_TOPMOST`, `WS_EX_LAYERED`, `WS_EX_NOACTIVATE`, `WS_EX_TOOLWINDOW`, `IsWindowVisible` 확인. 최상단 off/on이 `WS_EX_TOPMOST` 1/0/1로 변경됐고 HWND는 유지. 포그라운드 HWND는 표시/종료 전후 동일. 사용자의 설정 파일을 읽거나 저장하지 않음 |
+| 투명 픽셀 실제 click-through | NOT_TESTED | HWND layered 상태만으로 마우스 입력 통과를 증명하지 않음 |
+| UI 캡처 및 시각 점검 | PASS (offscreen) | `scripts/capture_ui_stage02c.py`; 컨트롤러 접힘/펼침/툴팁, 퀵 메뉴, 관리창 5페이지, 총 9개. 화면 잘림·애니메이션 프레임 라벨·간격을 확인함. 실제 데스크톱 합성 캡처가 아님 |
+| 실제 Chrome/Explorer/다른 창 위 시각 확인 | USER_VERIFICATION_REQUIRED | 포그라운드 창 보존과 TOPMOST 스타일만 검사. 사용자가 실제로 창 전환 후 지속 표시/입력 통과를 확인해야 함 |
+| 트레이/전역 단축키/물리 버튼 입력 | USER_VERIFICATION_REQUIRED | 격리 런타임에서는 전역 핫키를 등록하지 않음; 실제 트레이/키/hover/drag 검수 대기 |
+| DPI/다중 모니터/전체 화면/게임·안티치트 | NOT_TESTED | 이번 Win32 프로브는 단일 물리 디스플레이만 확인. 여러 배율, 음수 좌표, 전체 화면/안티치트는 보장하지 않음 |
+| CPU/RAM | PASS (15초 샘플) | 각 상태에서 앱 프로세스 1개를 초당 샘플. 전체 CPU는 16개 논리 프로세서 기준, 단일 코어 환산도 함께 저장. 안정 상태 값은 도구의 소수점 정밀도에서 0.00%/0.000%; 수치는 아래 보고서 참조. 프로파일러 PowerShell은 앱 프로세스 수에서 제외 |
+| 프로세스 종료 | PASS (격리 런타임) | 프로파일러 종료 뒤 DesktopPet 테스트 프로세스가 남지 않음. tray/서버/창 종료 경로를 호출함 |
+| 공백/패치 검사 | PASS | `git diff --check` |
+| 정적 분석 | PASS | Semgrep 1.182.1, `p/python` + `p/security-audit`, `desktop_pet tests scripts`, 35 files, findings 0 |
+| 비밀정보(변경 파일) | PASS | Gitleaks 8.30.1, AGENTS/README/desktop_pet/docs/tests/assets/ui/scripts, findings 0. Stage02C 보고서에 포함된 개인 절대 경로 없음 |
+| 비밀정보(커밋 이력) | 최종 확인 대기 | Stage 02C 커밋 후 기존 공개 이력과 새 커밋을 다시 검사한다. |
+| 의존성 취약점 감사 | NOT_TESTED | 프로젝트 `.venv`에 `pip`/`pip-audit`가 없어 수행하지 않음. 새 의존성은 추가하지 않았다. |
