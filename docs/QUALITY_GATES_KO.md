@@ -79,5 +79,5 @@ PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIR
 | 공백/패치 검사 | PASS | `git diff --check` |
 | 정적 분석 | PASS | Semgrep 1.182.1, `p/python` + `p/security-audit`, `desktop_pet tests scripts`, 35 files, findings 0 |
 | 비밀정보(변경 파일) | PASS | Gitleaks 8.30.1, AGENTS/README/desktop_pet/docs/tests/assets/ui/scripts, findings 0. Stage02C 보고서에 포함된 개인 절대 경로 없음 |
-| 비밀정보(커밋 이력) | 최종 확인 대기 | Stage 02C 커밋 후 기존 공개 이력과 새 커밋을 다시 검사한다. |
+| 비밀정보(커밋 이력) | PASS | Gitleaks 8.30.1이 `origin/main` 이후 Stage 02A/02B/02C 3개 커밋 약 361.5 KB를 검사해 0건을 보고했다. |
 | 의존성 취약점 감사 | NOT_TESTED | 프로젝트 `.venv`에 `pip`/`pip-audit`가 없어 수행하지 않음. 새 의존성은 추가하지 않았다. |

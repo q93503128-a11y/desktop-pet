@@ -92,7 +92,7 @@ Windows Python 3.11.2/PySide6 6.12.1 Qt runtime, 임시 프로필, 측정 앱 �
 - 전체 화면/안티치트, 다중 모니터, 음수 좌표, 다른 DPI 배율, 물리 입력은 미검증이다.
 
 - Static analysis: Semgrep 1.182.1 with p/python and p/security-audit scanned desktop_pet, tests, and scripts (35 files), 0 findings.
-- Secret scan: Gitleaks 8.30.1 scanned changed source, docs, tests, assets, and scripts, 0 findings. Commit-history scan follows after commit.
+- Secret scan: Gitleaks 8.30.1 scanned changed source, docs, tests, assets, and scripts, 0 findings. After the Stage 02C commit, it scanned the three commits since `origin/main` (~361.5 KB), also 0 findings.
 - Dependency audit: NOT_TESTED because pip and pip-audit are absent from the project environment; no dependencies were added.
 
 ## 사용자 확인 필요
