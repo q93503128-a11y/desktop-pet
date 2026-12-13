@@ -21,6 +21,7 @@
 | `assets/ui/icons/` | Stage 02A에서 선택한 Lucide SVG 아이콘과 라이선스 |
 | `scripts/capture_ui_stage02b.py` | Qt offscreen 화면 캡처 생성기 |
 | `scripts/capture_ui_stage02c.py` | Stage 02C 수정 화면 9종의 Qt offscreen 캡처 생성기 |
+| `scripts/capture_ui_stage02d.py` | 컨트롤러 접힘/펼침/hover 툴팁의 Qt offscreen 캡처 생성기 |
 | `tests/` | 애니메이션, 캐릭터 데이터, 설정, 컨트롤러, 펫 창과 합성 캡처 자동 테스트 |
 
 `DesktopPet`은 현재 조립자와 응용 서비스 역할을 함께 맡는다. 설정 딕셔너리와 실제 창/플레이어가 런타임 상태의 근거이며, UI 버튼 신호는 이 조립자가 처리한다. Stage 02B는 이 구조를 전면 교체하지 않는다.
@@ -62,8 +63,15 @@ Stage 02C에서 `controller_visible`은 임시 의도값이 아니라 실제 `co
 ## Stage 02C 상태/수명 변경
 
 - 컨트롤러는 `expanded_area` 표시 상태와 실제 창 크기를 `set_expanded()` 안에서 함께 결정한다. resize 및 작업 영역 보정은 이동 시에만 적용하고, 확장 중에는 위치 튐을 방지한다. 화면 오른쪽 공간이 부족할 때 현재 오른쪽 가장자리를 기준으로 왼쪽으로 펼친다.
-- 컨트롤러 툴팁은 Qt의 실제 `QToolTip`을 사용하고, 버튼/슬라이더에 동적 설명을 보낸다. leave/hide/click/상태전환 시 `QToolTip.hideText()`를 호출한다. 별도 상시 창이나 포커스를 받는 팝업은 추가하지 않았다.
+- 당시 컨트롤러 툴팁 구현은 Qt `QToolTip`이었으며, Stage 02D에서 hover 경로와 입력 투과 문제를 수정했다. 현재 동작은 아래 Stage 02D 기록을 따른다.
 - 미리보기 `AnimationPlayer`는 관리창이 소유하고 실제 펫 플레이어와 분리한다. 페이지 이동과 창 종료에서 타이머를 정지하고 player를 해제한다.
+
+## Stage 02D 컨트롤러 렌더링/툴팁 수명
+
+- QSS의 `min-width: 0`/`min-height: 0`가 `QToolButton.setFixedSize(40, 40)`의 최소 크기를 덮었다. 실제 버튼이 27×27, 바깥 캡슐 높이가 45px가 되어 기존 17px/25px radius가 위젯 높이에 맞지 않고 표면이 각져 보였다. QSS 크기 선언을 제거해 버튼 크기와 곡률이 일치하도록 했다. 컨트롤러 geometry 전환 로직은 변경하지 않았다.
+- 컨트롤러가 관리하는 hover 대상과 500ms 단발 `QTimer`가 표시/이탈 수명을 맡는다. 별도의 반복 타이머는 없다. 버튼의 `toolTip`/`accessibleName` 텍스트는 상태에서 계산하고, 표시값이 바뀌지 않은 setter는 아이콘·텍스트·팝업을 다시 초기화하지 않는다. 상태가 실제로 바뀌고 현재 hover 요소의 문구가 달라지면 팝업 문구만 갱신한다.
+- 수면 비지원 상태에서는 Qt 비활성 버튼이 pointer hover를 받지 않으므로, `expanded_area` 안의 투명 hover 감지 위젯이 버튼과 같은 geometry를 사용한다. 이는 상태를 소유하거나 클릭 동작을 내지 않으며, 툴팁 접근 경로만 제공한다.
+- 작은 `_SoftTooltip` QLabel은 컨트롤러가 자식 수명을 소유하는 topmost popup이다. 포커스를 받지 않고, `WindowTransparentForInput`/`WA_TransparentForMouseEvents`를 설정한다. 위치는 해당 모니터의 작업 영역에 맞춘다. 이 tooltip은 앱 상태나 애니메이션 플레이어 상태를 소유하지 않는다.
 
 ## 현재 렌더러 경계와 미래 방향
 

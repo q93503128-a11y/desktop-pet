@@ -2,7 +2,7 @@
 
 Windows용 독립 실행형 데스크톱 펫 플랫폼 프로토타입입니다. 현재 런타임은 로컬 캐릭터 manifest와 투명 PNG/WebP 프레임 애니메이션을 지원합니다. 핵심 펫 동작은 인터넷이나 외부 API에 의존하지 않습니다. 프로그램 코드와 캐릭터 데이터는 별도로 관리합니다.
 
-제품의 현재 범위와 상태는 [제품 기획](docs/PRODUCT_PLAN_KO.md), 실제/목표 구조는 [아키텍처](docs/ARCHITECTURE_KO.md), 현재 UI 연결과 제약은 [UI 구현 명세](docs/UI_IMPLEMENTATION_SPEC_KO.md), 검증 기준은 [품질 게이트](docs/QUALITY_GATES_KO.md)를 참고하세요. Stage 02C의 원인 분석과 검증 한계는 [검수 보고서](docs/STAGE02C_REVIEW_KO.md)에 기록했습니다. Codex 작업 규칙은 [AGENTS.md](AGENTS.md)입니다.
+제품의 현재 범위와 상태는 [제품 기획](docs/PRODUCT_PLAN_KO.md), 실제/목표 구조는 [아키텍처](docs/ARCHITECTURE_KO.md), 현재 UI 연결과 제약은 [UI 구현 명세](docs/UI_IMPLEMENTATION_SPEC_KO.md), 검증 기준은 [품질 게이트](docs/QUALITY_GATES_KO.md)를 참고하세요. Stage 02C와 02D의 원인 분석 및 검증 한계는 [검수 보고서](docs/STAGE02C_REVIEW_KO.md), [Stage 02D 검수 보고서](docs/STAGE02D_REVIEW_KO.md)에 기록했습니다. Codex 작업 규칙은 [AGENTS.md](AGENTS.md)입니다.
 
 ## 요구 사항
 
@@ -46,6 +46,7 @@ Windows용 독립 실행형 데스크톱 펫 플랫폼 프로토타입입니다.
 | `desktop_pet/controller.py` | 이동·접기 가능한 플로팅 컨트롤러 |
 | `desktop_pet/animation.py` | 프레임 시간, 반복 방식, 속도, 전환, 일시정지 |
 | `scripts/capture_ui_stage02c.py` | Stage 02C Qt offscreen 검수 화면 캡처 |
+| `scripts/capture_ui_stage02d.py` | Stage 02D 컨트롤러 hover/곡률 Qt offscreen 캡처 |
 | `desktop_pet/character.py` | JSON 검증, 경로 제한, PNG/WebP 로딩과 캐시 |
 | `desktop_pet/platform_windows.py` | 전역 단축키와 단일 인스턴스 통신 |
 | `desktop_pet/config.py` | 기본값, 설정 손상 복구, 원자적 저장 |
@@ -59,10 +60,12 @@ Windows용 독립 실행형 데스크톱 펫 플랫폼 프로토타입입니다.
 | `docs/UI_IMPLEMENTATION_SPEC_KO.md` | Soft Glass 화면의 현재 기능 연결과 비활성 정책 |
 | `docs/QUALITY_GATES_KO.md` | 자동/실제 Windows 검증 구분과 통과 기준 |
 | `docs/STAGE02C_REVIEW_KO.md` | 컨트롤러 원인 분석, UI 수정 및 검증 결과 |
+| `docs/STAGE02D_REVIEW_KO.md` | 실제 hover 툴팁·캡슐 외형 회귀 원인 및 검증 한계 |
 | `docs/STAGE02B_HANDOFF_KO.md` | UI 연결 구조, 제한 사항, Stage 03 인수인계 |
 | `design/stage-02a/` | 보존된 정적 Soft Glass 시안, 디자인 시스템 및 PNG |
 | `artifacts/stage-02b/` | 현재 코드의 Qt offscreen 캡처 8개 (로컬 산출물, Git 제외) |
 | `artifacts/stage-02c/` | Stage 02C Qt offscreen 캡처/성능 기록 (로컬 산출물, Git 제외) |
+| `artifacts/stage-02d/` | Stage 02D 컨트롤러 캡처 및 격리 Windows Qt 위젯 렌더 (로컬 산출물, Git 제외) |
 
 정지 화면에는 반복 렌더링을 돌리지 않습니다. 애니메이션은 프레임 기한에 맞춰 갱신하고, 전환 중에만 짧은 주기로 합성합니다. 프레임 이미지 캐시는 최대 48 MiB입니다.
 
@@ -124,4 +127,4 @@ Stage 01.5의 원인 분석, 자동/실제 검증 구분과 알려진 미검증 
 
 ## 다음 단계
 
-Stage 02C에서 컨트롤러 크기 전환, 툴팁, 관리창과의 표시 충돌을 안정화했습니다. Qt Widgets와 기존 펫 창/애니메이션 런타임 연결을 유지합니다. 자동화 테스트, 격리 Win32 HWND 조회, 상태별 성능과 offscreen 캡처는 [품질 게이트](docs/QUALITY_GATES_KO.md) 및 [검수 보고서](docs/STAGE02C_REVIEW_KO.md)에 나눠 기록했습니다. 실제 마우스/키보드/트레이 상호작용, 다른 앱 위 시각 확인, DPI/모니터 환경은 사용자 확인이 필요합니다. 행동 엔진, `.petpack`, 렌더러 확장과 EXE 배포는 후속 단계입니다. 일반 사용자용 프레임 제작 편집기와 육성 시스템은 MVP 범위가 아닙니다.
+Stage 02D는 컨트롤러의 실제 hover 경로와 캡슐/버튼 곡률을 수정했습니다. 51개 자동 테스트, Win32 HWND 및 포인터 대상 판정, offscreen/Windows Qt 위젯 캡처를 [품질 게이트](docs/QUALITY_GATES_KO.md)와 [Stage 02D 검수 보고서](docs/STAGE02D_REVIEW_KO.md)에 기록했습니다. 실제 물리 hover와 전체 데스크톱 합성 화면은 사용자 확인이 필요합니다. 행동 엔진, `.petpack`, 렌더러 확장과 EXE 배포는 후속 단계입니다. 일반 사용자용 프레임 제작 편집기와 육성 시스템은 MVP 범위가 아닙니다.

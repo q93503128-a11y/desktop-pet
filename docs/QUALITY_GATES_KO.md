@@ -1,6 +1,6 @@
 # DesktopPet 품질 게이트
 
-PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIRED`는 미통과/미검증 상태로 그대로 보고한다. Stage 02B 변경 전 기준은 Python 3.11.2, PySide6 Essentials 6.12.1, `unittest` 21개 통과였다. Stage 02B는 28개, Stage 02C는 43개 자동 테스트를 확인했다.
+PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIRED`는 미통과/미검증 상태로 그대로 보고한다. Stage 02B 변경 전 기준은 Python 3.11.2, PySide6 Essentials 6.12.1, `unittest` 21개 통과였다. Stage 02B는 28개, Stage 02C는 43개, Stage 02D는 51개 자동 테스트를 확인했다.
 
 ## 기능/회귀 테스트
 
@@ -81,3 +81,19 @@ PASS는 수행한 검증의 결과다. `NOT_TESTED`와 `USER_VERIFICATION_REQUIR
 | 비밀정보(변경 파일) | PASS | Gitleaks 8.30.1, AGENTS/README/desktop_pet/docs/tests/assets/ui/scripts, findings 0. Stage02C 보고서에 포함된 개인 절대 경로 없음 |
 | 비밀정보(커밋 이력) | PASS | Gitleaks 8.30.1이 `origin/main` 이후 Stage 02A/02B/02C 3개 커밋 약 361.5 KB를 검사해 0건을 보고했다. |
 | 의존성 취약점 감사 | NOT_TESTED | 프로젝트 `.venv`에 `pip`/`pip-audit`가 없어 수행하지 않음. 새 의존성은 추가하지 않았다. |
+
+## Stage 02D 검증 기록
+
+| 항목 | 결과 | 증거/제약 |
+| --- | --- | --- |
+| 전체 자동 회귀 | PASS | Windows Python 3.11.2, 프로젝트 `.venv`; `python -m unittest discover -s tests -v`; 51/51 |
+| 컴파일 | PASS | `python -m compileall -q desktop_pet scripts tests` |
+| hover 경로 | PASS (Qt 자동) | 직접 `QHelpEvent`를 보내지 않고 `QTest.mouseMove` 후 500ms 단발 타이머로 팝업을 검사. 버튼 7개와 크기 슬라이더 1개를 모두 순회 |
+| 지원하지 않는 수면 상태 | PASS (Qt 자동) | 버튼의 비활성 상태를 유지하고 투명 hover 대상에서 사유 툴팁을 표시. 클릭 시 수면 요청 신호가 발생하지 않음을 확인 |
+| hover 중 상태 갱신 | PASS (Qt 자동) | 동일 상태 setter 반복 호출 후 툴팁이 남고, 수면/최상단 값이 바뀌면 현재 문구만 갱신됨 |
+| 클릭/이탈/숨김/접기 및 화면 경계 | PASS (Qt 자동) | 닫힘, 마지막 화면 작업 영역 내 위치, 전환 후 팝업/타이머 정리 검사 |
+| 툴팁 포커스/입력 투과 | PASS (Windows 격리 HWND) | popup의 `WS_EX_TOPMOST`, `WS_EX_TRANSPARENT`, `WS_EX_NOACTIVATE` 및 Qt 입력 투과 플래그 확인. 여러 popup 지점의 `WindowFromPoint`가 tooltip HWND를 반환하지 않았고, 전경 HWND/활성 창은 바뀌지 않음. 실제 물리 마우스는 미사용 |
+| 둥근 렌더링 | PASS (offscreen + Windows Qt widget render) | 버튼 실제 40×40, 컨트롤러 높이 58px, 모서리 alpha 및 버튼 상태 색상 픽셀 확인. Windows Qt 위젯 캡처에서도 캡슐/팝업 모양 확인 |
+| 전체 Windows 데스크톱 합성/물리 hover | USER_VERIFICATION_REQUIRED | HWND/Win32 hit-test와 위젯 캡처는 전체 데스크톱 합성 화면이나 실제 포인터 동작을 대신하지 않음 |
+| 캡처 | PASS (offscreen/Qt widget) | `scripts/capture_ui_stage02d.py`; 접힘, 펼침, hover, tooltip, 선택 해제 5개. `artifacts/stage-02d/`에만 저장, 공개 저장소에 미포함 |
+| 정적 검사/의존성 감사 | NOT_TESTED | 이번 수정에서 새 의존성은 추가하지 않음. Semgrep/의존성 취약점 검사는 다시 실행하지 않음 |

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QPoint, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QMouseEvent
+from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QPoint, QRect, QSize, QTimer, Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QGuiApplication, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsDropShadowEffect,
@@ -9,7 +9,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QSlider,
-    QToolTip,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -18,6 +17,22 @@ from PySide6.QtWidgets import (
 from .geometry import clamp_visible
 from .identity import APP_NAME
 from .ui_theme import icon
+
+
+class _SoftTooltip(QLabel):
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        painter.fillRect(event.rect(), Qt.GlobalColor.transparent)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        path = QPainterPath()
+        path.addRoundedRect(self.rect().adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+        painter.setPen(QPen(QColor(147, 129, 176, 110), 1))
+        painter.setBrush(QColor(255, 255, 255, 248))
+        painter.drawPath(path)
+        painter.end()
+        super().paintEvent(event)
 
 
 class FloatingController(QWidget):
@@ -45,9 +60,10 @@ class FloatingController(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
         self._expanded: bool | None = None
-        self._sleeping = False
-        self._pet_visible = True
-        self._sleep_available = True
+        self._sleeping: bool | None = None
+        self._pet_visible: bool | None = None
+        self._sleep_available: bool | None = None
+        self._always_on_top: bool | None = None
         self._character_name = APP_NAME
         self._move_anchor: QPoint | None = None
         self._move_origin: QPoint | None = None
@@ -56,6 +72,32 @@ class FloatingController(QWidget):
         self._expand_from_right = False
         self._drag_widgets: set[QWidget] = set()
         self._tooltip_widgets: set[QWidget] = set()
+        self._tooltip_hover_widget: QWidget | None = None
+        self._tooltip_timer = QTimer(self)
+        self._tooltip_timer.setSingleShot(True)
+        self._tooltip_timer.setInterval(500)
+        self._tooltip_timer.timeout.connect(self._show_hover_tooltip)
+        self._tooltip_leave_timer = QTimer(self)
+        self._tooltip_leave_timer.setSingleShot(True)
+        self._tooltip_leave_timer.timeout.connect(self._dismiss_tooltip_if_left)
+        tooltip_flags = (
+            Qt.WindowType.ToolTip
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+            | Qt.WindowType.WindowTransparentForInput
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self._tooltip_popup = _SoftTooltip(self, tooltip_flags)
+        self._tooltip_popup.setObjectName("controllerTooltip")
+        self._tooltip_popup.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._tooltip_popup.setContentsMargins(9, 6, 9, 6)
+        self._tooltip_popup.setStyleSheet(
+            "QLabel#controllerTooltip { color:#39364A; background-color:transparent; border:none; }"
+        )
+        self._tooltip_popup.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
+        self._tooltip_popup.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self._tooltip_popup.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._tooltip_popup.setAccessibleName("컨트롤러 도움말")
 
         self.body = QFrame(self)
         self.body.setObjectName("controllerCapsule")
@@ -131,7 +173,7 @@ class FloatingController(QWidget):
         self.top_button.setChecked(always_on_top)
         self.top_button.setIcon(icon("app-window", "#806AA9" if always_on_top else "#827C8F", 18))
         extra.addWidget(self.top_button)
-        self.settings_button = self._button("관리 창 열기", self.settingsRequested.emit)
+        self.settings_button = self._button("관리창 열기", self.settingsRequested.emit)
         self.settings_button.setIcon(icon("settings-2", "#766E82", 18))
         extra.addWidget(self.settings_button)
         self.hide_button = self._button("컨트롤러 숨기기", self.hideRequested.emit)
@@ -142,7 +184,7 @@ class FloatingController(QWidget):
         self.quit_button.setProperty("danger", True)
         extra.addWidget(self.quit_button)
         row.addWidget(self.expanded_area)
-        self.expand_button = self._button("컨트롤러 펼치기", self.toggle_expanded)
+        self.expand_button = self._button("펼치기", self.toggle_expanded)
         self.expand_button.setObjectName("expandMenu")
         row.addWidget(self.expand_button)
 
@@ -150,8 +192,18 @@ class FloatingController(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.addWidget(self.body)
 
+        # Disabled Qt controls do not receive hover events. Keep their visible
+        # disabled state and use an invisible sibling only as the hover target.
+        self._sleep_tooltip_sensor = QWidget(self.expanded_area)
+        self._sleep_tooltip_sensor.setObjectName("sleepTooltipTarget")
+        self._sleep_tooltip_sensor.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground, True)
+        self._sleep_tooltip_sensor.setMouseTracking(True)
+        self._sleep_tooltip_sensor.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self._sleep_tooltip_sensor.setToolTip(self.sleep_button.toolTip())
+        self._sleep_tooltip_sensor.hide()
+
         self.setStyleSheet(
-            "QToolButton { color: #514A62; background-color: transparent; border: 1px solid transparent; border-radius: 17px; padding: 2px; min-width: 0px; min-height: 0px; }"
+            "QToolButton { color: #514A62; background-color: transparent; border: 1px solid transparent; border-radius: 17px; padding: 2px; }"
             "QToolButton:hover { background-color: #F0EBF8; border-color: #E2D9EE; }"
             "QToolButton:pressed { background-color: #E5DCF1; border-color: #CFC1E4; }"
             "QToolButton:checked { color: #624B89; background-color: #EAE3F3; border: 1px solid #BBA9D5; }"
@@ -164,11 +216,15 @@ class FloatingController(QWidget):
             "QSlider::handle:horizontal { background-color: #FFFFFF; width: 12px; margin: -5px 0; border: 1px solid #B6A6CE; border-radius: 6px; }"
             "QToolTip { color:#39364A; background-color:#FFFFFF; border:1px solid #D8CDE5; padding:6px 9px; border-radius:8px; }"
         )
-        for widget in self.findChildren(QToolButton) + [self.size_slider]:
+        for widget in self.findChildren(QToolButton) + [self.size_slider, self._sleep_tooltip_sensor]:
             widget.installEventFilter(self)
+            widget.setMouseTracking(True)
+            widget.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
             self._tooltip_widgets.add(widget)
         self.size_slider.setToolTip("펫 크기 조절 · 168 px")
         self.set_pet_visible(True)
+        self.set_sleep_available(True)
+        self.set_always_on_top(always_on_top)
         self.set_expanded(expanded, animate=False)
 
     def _button(self, tooltip: str, callback) -> QToolButton:
@@ -187,7 +243,10 @@ class FloatingController(QWidget):
         self.alwaysOnTopRequested.emit(checked)
 
     def set_character_name(self, name: str) -> None:
-        self._character_name = str(name)
+        name = str(name)
+        if self._character_name == name:
+            return
+        self._character_name = name
         self.pet_label.setToolTip(self._character_name)
         self._update_character_label()
 
@@ -199,18 +258,22 @@ class FloatingController(QWidget):
         ))
 
     def set_pet_visible(self, visible: bool) -> None:
-        self._pet_visible = bool(visible)
+        visible = bool(visible)
+        changed = self._pet_visible is None or self._pet_visible != visible
+        self._pet_visible = visible
         label = "펫 숨기기" if visible else "펫 표시"
-        self.pet_button.setIcon(icon("eye" if visible else "eye-off", "#806AA9", 20))
-        self.pet_button.setToolTip(label)
-        self.pet_button.setAccessibleName(label)
-        self.pet_button.setProperty("visibleState", visible)
-        self.status_label.setText("표시 중" if visible else "숨김")
-        self._dismiss_tooltip()
+        if changed or self.pet_button.property("visibleState") != visible:
+            self.pet_button.setIcon(icon("eye" if visible else "eye-off", "#806AA9", 20))
+            self.pet_button.setProperty("visibleState", visible)
+        self._set_tooltip_text(self.pet_button, label)
+        status = "표시 중" if visible else "숨김"
+        if self.status_label.text() != status:
+            self.status_label.setText(status)
 
     def set_pet_width(self, width: int) -> None:
+        width = max(64, min(720, int(width)))
         self.size_slider.blockSignals(True)
-        self.size_slider.setValue(max(64, min(720, width)))
+        self.size_slider.setValue(width)
         self.size_slider.blockSignals(False)
         self._update_size_label(self.size_slider.value())
 
@@ -221,39 +284,51 @@ class FloatingController(QWidget):
     def _update_size_label(self, width: int) -> None:
         self.size_value.setText(str(width))
         tip = f"펫 크기 조절 · {width} px"
-        self.size_slider.setToolTip(tip)
-        self.size_slider.setAccessibleName(tip)
+        self._set_tooltip_text(self.size_slider, tip)
 
     @property
     def is_expanded(self) -> bool:
         return bool(self._expanded)
 
     def set_sleeping(self, sleeping: bool) -> None:
-        self._sleeping = bool(sleeping)
-        label = "깨우기" if sleeping else "수면 전환"
-        self.sleep_button.setIcon(icon("sun" if sleeping else "moon", "#806AA9", 18))
-        self.sleep_button.setToolTip(label)
-        self.sleep_button.setAccessibleName(label)
-        self._dismiss_tooltip()
+        sleeping = bool(sleeping)
+        changed = self._sleeping is None or self._sleeping != sleeping
+        self._sleeping = sleeping
+        if changed:
+            self.sleep_button.setIcon(icon("sun" if sleeping else "moon", "#806AA9", 18))
+        label = "이 캐릭터는 수면 전환을 지원하지 않습니다" if self._sleep_available is False else (
+            "깨우기" if sleeping else "잠자기"
+        )
+        self._set_tooltip_text(self.sleep_button, label)
 
     def set_sleep_available(self, available: bool) -> None:
-        self._sleep_available = bool(available)
-        self.sleep_button.setEnabled(self._sleep_available)
+        available = bool(available)
+        changed = self._sleep_available is None or self._sleep_available != available
+        self._sleep_available = available
+        if changed or self.sleep_button.isEnabled() != available:
+            self.sleep_button.setEnabled(available)
         if available:
-            self.set_sleeping(self._sleeping)
+            self._sleep_tooltip_sensor.hide()
         else:
-            self.sleep_button.setToolTip("이 캐릭터는 수면 전환을 지원하지 않습니다")
-            self.sleep_button.setAccessibleName(self.sleep_button.toolTip())
-        self._dismiss_tooltip()
+            layout = self.expanded_area.layout()
+            if layout is not None:
+                layout.activate()
+            self._sleep_tooltip_sensor.setGeometry(self.sleep_button.geometry())
+            self._sleep_tooltip_sensor.raise_()
+            self._sleep_tooltip_sensor.show()
+        self.set_sleeping(bool(self._sleeping))
 
     def set_always_on_top(self, enabled: bool) -> None:
         enabled = bool(enabled)
-        self.top_button.setChecked(enabled)
-        self.top_button.setIcon(icon("app-window", "#806AA9" if enabled else "#827C8F", 18))
+        changed = self._always_on_top is None or self._always_on_top != enabled
+        self._always_on_top = enabled
+        if self.top_button.isChecked() != enabled:
+            self.top_button.setChecked(enabled)
+            changed = True
+        if changed:
+            self.top_button.setIcon(icon("app-window", "#806AA9" if enabled else "#827C8F", 18))
         label = "항상 위 끄기" if enabled else "항상 위 켜기"
-        self.top_button.setToolTip(label)
-        self.top_button.setAccessibleName(label)
-        self._dismiss_tooltip()
+        self._set_tooltip_text(self.top_button, label)
 
     def set_expanded(self, expanded: bool, animate: bool = True) -> None:
         expanded = bool(expanded)
@@ -272,7 +347,7 @@ class FloatingController(QWidget):
             self._expanded = expanded
             self.expanded_area.setVisible(expanded)
         self._expanded = expanded
-        label = "컨트롤러 접기" if expanded else "컨트롤러 펼치기"
+        label = "접기" if expanded else "펼치기"
         self.expand_button.setIcon(icon("arrow-left" if expanded else "arrow-right", "#514A62", 17))
         self.expand_button.setToolTip(label)
         self.expand_button.setAccessibleName(label)
@@ -338,8 +413,75 @@ class FloatingController(QWidget):
         self._anim = None
         animation.deleteLater()
 
+    def _set_tooltip_text(self, widget: QWidget, text: str) -> None:
+        changed = widget.toolTip() != text
+        if changed:
+            widget.setToolTip(text)
+        if widget.accessibleName() != text:
+            widget.setAccessibleName(text)
+        if widget is self.sleep_button and self._sleep_tooltip_sensor.toolTip() != text:
+            self._sleep_tooltip_sensor.setToolTip(text)
+        if changed and self._tooltip_popup.isVisible():
+            if self._tooltip_hover_widget is widget:
+                self._show_tooltip(widget)
+            elif widget is self.sleep_button and self._tooltip_hover_widget is self._sleep_tooltip_sensor:
+                self._show_tooltip(self._sleep_tooltip_sensor)
+
+    def _begin_tooltip_hover(self, widget: QWidget) -> None:
+        if not widget.toolTip() or self._tooltip_hover_widget is widget:
+            return
+        self._tooltip_leave_timer.stop()
+        self._tooltip_timer.stop()
+        previous_was_visible = self._tooltip_popup.isVisible()
+        self._tooltip_hover_widget = widget
+        if previous_was_visible:
+            self._show_tooltip(widget)
+        else:
+            self._tooltip_timer.start()
+
+    def _end_tooltip_hover(self, widget: QWidget) -> None:
+        if self._tooltip_hover_widget is not widget:
+            return
+        self._tooltip_hover_widget = None
+        self._tooltip_timer.stop()
+        self._tooltip_leave_timer.start(0)
+
+    def _show_hover_tooltip(self) -> None:
+        self._show_tooltip(self._tooltip_hover_widget)
+
+    def _show_tooltip(self, widget: QWidget | None) -> None:
+        if widget is None or not self.isVisible() or not widget.isVisible() or not widget.toolTip():
+            return
+        if self._tooltip_popup.text() != widget.toolTip():
+            self._tooltip_popup.setText(widget.toolTip())
+            self._tooltip_popup.adjustSize()
+        cursor = QCursor.pos()
+        if not widget.rect().contains(widget.mapFromGlobal(cursor)):
+            cursor = widget.mapToGlobal(widget.rect().center())
+        screen = QGuiApplication.screenAt(cursor) or widget.screen() or QGuiApplication.primaryScreen()
+        position = cursor + QPoint(12, 18)
+        if screen is not None:
+            available = screen.availableGeometry()
+            popup_size = self._tooltip_popup.sizeHint()
+            if position.x() + popup_size.width() > available.right() + 1:
+                position.setX(cursor.x() - popup_size.width() - 12)
+            if position.y() + popup_size.height() > available.bottom() + 1:
+                position.setY(cursor.y() - popup_size.height() - 10)
+            position.setX(min(max(position.x(), available.left()), available.right() - popup_size.width() + 1))
+            position.setY(min(max(position.y(), available.top()), available.bottom() - popup_size.height() + 1))
+        self._tooltip_popup.move(position)
+        self._tooltip_popup.show()
+        self._tooltip_popup.raise_()
+
+    def _dismiss_tooltip_if_left(self) -> None:
+        if self._tooltip_hover_widget is None:
+            self._tooltip_popup.hide()
+
     def _dismiss_tooltip(self, *_args) -> None:
-        QToolTip.hideText()
+        self._tooltip_timer.stop()
+        self._tooltip_leave_timer.stop()
+        self._tooltip_hover_widget = None
+        self._tooltip_popup.hide()
 
     def toggle_expanded(self) -> None:
         self.set_expanded(not bool(self._expanded))
@@ -399,8 +541,21 @@ class FloatingController(QWidget):
 
     def eventFilter(self, watched, event) -> bool:
         if watched in self._tooltip_widgets:
-            if event.type() in (QEvent.Type.Leave, QEvent.Type.Hide, QEvent.Type.MouseButtonPress):
-                self._dismiss_tooltip()
+            event_type = event.type()
+            if event_type in (QEvent.Type.Enter, QEvent.Type.HoverEnter):
+                self._begin_tooltip_hover(watched)
+            elif event_type in (QEvent.Type.Leave, QEvent.Type.HoverLeave):
+                self._end_tooltip_hover(watched)
+            elif event_type in (QEvent.Type.MouseMove, QEvent.Type.HoverMove):
+                self._begin_tooltip_hover(watched)
+            elif event_type == QEvent.Type.ToolTip:
+                if self._tooltip_hover_widget is watched:
+                    self._tooltip_timer.stop()
+                    self._show_tooltip(watched)
+                return True
+            elif event_type in (QEvent.Type.Hide, QEvent.Type.MouseButtonPress):
+                if self._tooltip_hover_widget is watched:
+                    self._dismiss_tooltip()
         if watched in self._drag_widgets:
             if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
                 self._begin_move(event)

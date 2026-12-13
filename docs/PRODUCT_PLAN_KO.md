@@ -31,7 +31,7 @@ DesktopPet은 Windows 11 우선의 독립 실행형 데스크톱 동반자 플�
 | CORE-001 | 오프라인 독립 실행과 로컬 캐릭터 사용 | IMPLEMENTED | 외부 서비스 호출 경로 없음. 현재 로컬 소스 점검 |
 | CORE-002 | 단일 인스턴스, 트레이, 전역 단축키, 숨김과 종료 구분 | IMPLEMENTED | Stage 01.5 자동화/격리 실행 기록 참고. 실제 트레이 클릭은 별도 검수 |
 | UI-001 | 투명 펫 창, 드래그, 크기 조절, 최상단 선택 | IMPLEMENTED | 기존 Qt 창 보존. DPI/다중 모니터 사용자 검수 일부 미완료 |
-| UI-002 | Soft Glass 플로팅 컨트롤러와 상태 동기화 | IMPLEMENTED | 접힘/펼침 실제 geometry 자동 검사와 Windows HWND 검사; 물리 입력 검수 대기 |
+| UI-002 | Soft Glass 플로팅 컨트롤러와 상태 동기화 | IMPLEMENTED | 접힘/펼침 실제 geometry, 40×40 버튼 렌더링과 Windows HWND 검사; 실제 데스크톱 합성/물리 입력 검수 대기 |
 | UI-003 | 상태 기반 펫 퀵 메뉴 | IMPLEMENTED | 메뉴 표시·숨김 요청 테스트와 offscreen 캡처 완료; 실제 우클릭 검수 대기 |
 | UI-004 | 하나의 통합 관리창과 내비게이션 | IMPLEMENTED | 5개 페이지 자동 전환 테스트와 offscreen 캡처 완료; 실제 Windows 창 검수 대기 |
 | UI-005 | 표시·크기·최상단·수면 설정을 실제 상태와 동기화 | IMPLEMENTED | 관리자/컨트롤러 통합 테스트에서 실제 창과 표시 상태 동기화 확인 |
@@ -39,7 +39,7 @@ DesktopPet은 Windows 11 우선의 독립 실행형 데스크톱 동반자 플�
 | UI-007 | 읽기 전용 애니메이션 인스펙터 | IMPLEMENTED | 분리 미리보기 player, 프레임/재생 메타데이터, 현재 캐릭터 에셋 검사 구현 |
 | UI-008 | 현재 트리거 매핑의 투명한 표시 | IMPLEMENTED | manifest 트리거와 현재 이벤트 경로를 표시; 미래 규칙 편집은 비활성 |
 | UI-009 | 컨트롤러 접힘/펼침 크기, 화면 경계, 중단된 애니메이션 안정화 | IMPLEMENTED | Qt 실제 widget geometry, 버튼 가시성, 40회 반복·중단 테스트; 수동 경계 드래그 검수 대기 |
-| UI-010 | 컨트롤러 각 버튼/크기 슬라이더의 동적 설명 툴팁 | IMPLEMENTED | QHelpEvent로 Qt tooltip 표시와 포커스 비탈취 검사; 물리 hover 타이밍/화면 경계 검수 대기 |
+| UI-010 | 컨트롤러 각 버튼/크기 슬라이더의 동적 설명 툴팁 | IMPLEMENTED | Enter/Leave + 500ms 단발 타이머 hover 경로, 상태 갱신 중 유지, 입력 투과/비활성 팝업을 Qt·Win32로 검사; 실제 물리 hover는 사용자 검수 대기 |
 | UI-011 | 관리창 사용 중 컨트롤러 임시 숨김 및 사용자 설정 복원 | IMPLEMENTED | snapshot의 실제 표시와 임시 숨김 상태를 분리하고 통합 테스트; 물리 창 전환 검수 대기 |
 | UI-012 | 항상 위 기본 활성화와 저장된 명시적 선택 보존 | IMPLEMENTED | 설정 기본값은 이미 true; 기존 false 왕복 보존 테스트와 Win32 TOPMOST on/off 확인 |
 | ANIM-001 | 임의 이름/프레임 수, PNG/WebP, 프레임 시간, loop/once/ping-pong, 속도/정지 | IMPLEMENTED | `AnimationPlayer`; 기준 자동화 테스트 3개 통과 |

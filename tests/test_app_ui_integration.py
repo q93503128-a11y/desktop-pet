@@ -10,6 +10,7 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QKeySequence
 
@@ -141,6 +142,40 @@ class DesktopPetUIIntegrationTests(unittest.TestCase):
                     self.assertFalse(runtime.controller.isVisible())
                     runtime._save_settings()
                     self.assertFalse(SettingsStore(path).load()["controller_visible"])
+                finally:
+                    runtime.shutdown()
+                    self.app.processEvents()
+
+    def test_snapshot_refresh_keeps_hover_tooltip_and_updates_animation_text(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="desktoppet-tooltip-refresh-") as temp:
+            path = Path(temp) / "settings.json"
+            server_name = "DesktopPetTest-" + uuid.uuid4().hex
+            with patch.object(app_module, "SettingsStore", lambda: SettingsStore(path)), \
+                 patch.object(app_module, "GlobalHotkey", _Hotkey), \
+                 patch.object(app_module, "instance_server_name", lambda: server_name):
+                runtime = app_module.DesktopPet(self.app)
+                try:
+                    runtime.controller.set_expanded(True, animate=False)
+                    runtime.show_controller()
+                    button = runtime.controller.top_button
+                    QTest.mouseMove(button, button.rect().center(), delay=10)
+                    QTest.qWait(530)
+                    self.assertTrue(runtime.controller._tooltip_popup.isVisible())
+                    self.assertEqual(runtime.controller._tooltip_popup.text(), "항상 위 끄기")
+
+                    runtime._refresh_surfaces()
+                    self.app.processEvents()
+                    self.assertTrue(runtime.controller._tooltip_popup.isVisible())
+                    self.assertEqual(runtime.controller._tooltip_popup.text(), "항상 위 끄기")
+
+                    sleep_button = runtime.controller.sleep_button
+                    QTest.mouseMove(sleep_button, sleep_button.rect().center(), delay=10)
+                    QTest.qWait(530)
+                    self.assertEqual(runtime.controller._tooltip_popup.text(), "잠자기")
+                    runtime.toggle_sleep()
+                    self.app.processEvents()
+                    self.assertTrue(runtime.controller._tooltip_popup.isVisible())
+                    self.assertEqual(runtime.controller._tooltip_popup.text(), "깨우기")
                 finally:
                     runtime.shutdown()
                     self.app.processEvents()
